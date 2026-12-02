@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#CF1F25">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chinook's Rocket">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Chinook's Rocket · Maple Bear Katowice</title>
+<script src="install.js"></script>
+<script src="qr.js"></script>
+<style>
+/* VOICE occasion: a bright, gentle children's game, cheerful but never pressuring
+   IDEA Chinook the Maple Bear cheers from a Canadian hillside while a red-and-white rocket flies to number planets
+   PICTURE the live canvas: sun, clouds, hills, the pink rocket and the question planet sailing toward it
+   COLOUR Maple Bear: cream #FBF8F4, red #CF1F25 / #B51F2B, ink #1C1B1B, line #E4DAD0; tiles red/gold/blue/green; hero Chinook from the school logo
+   TYPE rounded system faces (offline: ui-rounded, Nunito, Arial Rounded) heavy for numbers
+   LAYOUT one screen: slim HUD, sky scene ~60%, four big answer tiles below; menus as white cards over the sky */
+:root{color-scheme:light;--sky:#FBF8F4;--ink:#1C1B1B;--soft:#5C5653;--pink:#CF1F25;--orange:#D99A1E;--blue:#2F6DB5;--green:#2E7D4F;--sun:#F2B705;--card:#FFFDFB;--line:#E4DAD0;--red:#CF1F25;--red2:#B51F2B;--cream:#F2ECE4}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--sky);color:var(--ink);font:16px/1.45 Inter,"Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;overflow:hidden;user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer}
+#app{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.hud{border-bottom:1px solid var(--line);flex:none;display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));background:var(--card);box-shadow:none;z-index:3}
+.pill{border:0;border-radius:999px;background:#F2ECE4;padding:10px 16px;font-weight:800;min-height:44px}
+.pill:hover{background:#E9E1D8}
+.where{flex:1;display:flex;flex-direction:column;line-height:1.15}
+.where b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.where span{font-size:14px;color:var(--soft);font-weight:700;font-variant-numeric:tabular-nums}
+.stars{display:flex;align-items:center;gap:6px;font-weight:900;font-size:20px;background:#FFF3D6;border-radius:999px;padding:6px 14px 6px 10px;white-space:nowrap}
+.stars svg{width:24px;height:24px}
+.icon{border:0;background:#F2ECE4;border-radius:50%;width:44px;height:44px;display:grid;place-items:center}
+.icon svg{width:22px;height:22px}
+#stage{position:relative;flex:1 1 auto;min-height:180px;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#combo{position:absolute;left:12px;top:12px;background:#fff;border-radius:999px;padding:6px 14px;font-weight:900;font-size:15px;box-shadow:0 3px 0 rgba(28,27,27,.15);display:none}
+#combo.on{display:block}
+#combo.rain{background:linear-gradient(90deg,#CF1F25,#B51F2B);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+#msg{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#fff;border-radius:18px;padding:8px 18px;font-weight:900;font-size:clamp(16px,3.4vw,22px);box-shadow:0 4px 0 rgba(28,27,27,.15);white-space:nowrap;opacity:0;transition:opacity .2s}
+#msg.on{opacity:1}
+#explain{position:absolute;inset:0;display:none;place-items:center;padding:12px;background:rgba(28,27,27,.25)}
+#explain.on{display:grid}
+.ex{background:#fff;border-radius:24px;padding:16px 20px;max-width:min(440px,100%);max-height:100%;overflow:auto;text-align:center;box-shadow:0 6px 0 rgba(28,27,27,.18)}
+.ex h3{margin:0;font-size:clamp(28px,6vw,40px);line-height:1.05}
+.ex p{margin:6px 0;color:var(--soft);font-weight:700;font-size:15px}
+.ex svg{display:block;margin:8px auto;max-width:100%;height:auto;max-height:28vh}
+.ex .count{color:var(--ink);font-variant-numeric:tabular-nums}
+#pad{border-top:1px solid var(--line);flex:0 0 38%;min-height:170px;max-height:320px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px max(12px,env(safe-area-inset-left,0px)) max(14px,env(safe-area-inset-bottom,0px));background:var(--card)}
+.tile{--c:var(--pink);position:relative;border:0;border-radius:22px;background:var(--c);color:#fff;font-weight:900;font-size:clamp(34px,8vw,60px);font-variant-numeric:tabular-nums;box-shadow:0 7px 0 color-mix(in srgb,var(--c) 62%,#1C1B1B);transition:transform 80ms,box-shadow 80ms,background-color 120ms;text-shadow:0 2px 0 rgba(0,0,0,.15)}
+.tile:nth-child(2){--c:var(--orange)}
+.tile:nth-child(3){--c:var(--blue)}
+.tile:nth-child(4){--c:var(--green)}
+.tile i{position:absolute;left:12px;top:8px;font-style:normal;font-size:13px;opacity:.85;text-shadow:none}
+.tile:active{transform:translateY(5px);box-shadow:0 2px 0 color-mix(in srgb,var(--c) 62%,#1C1B1B)}
+.tile:focus-visible,.pill:focus-visible,.icon:focus-visible,.btn:focus-visible,.pl:focus-visible,.seg button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.tile.good{outline:6px solid #fff;outline-offset:-6px;transform:scale(1.03)}
+.tile.bad{--c:#A8A19B;animation:shake .28s}
+.tile.show{outline:6px solid #fff;outline-offset:-6px;animation:pulse .7s infinite}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+@keyframes pulse{50%{transform:scale(1.04)}}
+.ov{position:absolute;inset:0;display:none;place-items:center;padding:16px;background:rgba(28,27,27,.35);z-index:10}
+.ov.on{display:grid}
+.card{background:var(--card);border-radius:24px;border-top:8px solid var(--red);width:min(680px,100%);max-height:100%;overflow:auto;padding:clamp(18px,4vw,30px);box-shadow:0 10px 0 rgba(28,27,27,.18)}
+.card h1,.card h2{margin:0;font-size:clamp(30px,6.5vw,44px);line-height:1.08;letter-spacing:-.02em;font-weight:800;text-wrap:balance}
+.card h2{font-size:clamp(28px,6vw,40px)}
+.lead{margin:8px 0 18px;color:var(--soft);font-weight:700;font-size:17px}
+.lab{margin:16px 0 8px;font-weight:900;font-size:16px}
+.planets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
+.pl{display:flex;gap:12px;align-items:center;text-align:left;border:3px solid var(--line);background:#fff;border-radius:20px;padding:10px 12px;min-height:64px}
+.pl[aria-pressed=true]{border-color:var(--red);background:#FDECEB}
+.pl svg{flex:none;width:46px;height:46px}
+.pl b{display:block;font-size:16px;line-height:1.15}
+.pl span{display:block;font-size:14px;color:var(--soft);font-weight:700}
+.bar{height:8px;border-radius:9px;background:#F2ECE4;margin-top:5px;overflow:hidden}
+.bar u{display:block;height:100%;background:var(--green);border-radius:9px}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.seg button{border:3px solid var(--line);background:#fff;border-radius:18px;padding:10px 12px;text-align:left;min-height:64px}
+.seg button[aria-pressed=true]{border-color:var(--red);background:#FDECEB}
+.seg b{display:block;font-size:16px}
+.seg span{display:block;font-size:14px;color:var(--soft);font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.btn{border:0;border-radius:20px;padding:14px 22px;font-weight:900;font-size:18px;min-height:52px;background:#F2ECE4;box-shadow:0 5px 0 #E0D6CB}
+.btn.go{flex:1;background:var(--pink);color:#fff;font-size:22px;box-shadow:0 6px 0 #9E1A20}
+.btn:active{transform:translateY(4px);box-shadow:none}
+.grid{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px;margin-top:12px}
+.grid div{aspect-ratio:1;border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:clamp(11px,2.4vw,15px);background:#F2ECE4;color:#A8A19B;font-variant-numeric:tabular-nums}
+.grid .h{background:none;color:var(--ink);font-weight:900}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:14px;font-weight:700;color:var(--soft)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:16px;height:16px;border-radius:5px;display:inline-block}
+.big{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.big div{flex:1 1 8em;background:#FDECEB;border-radius:18px;padding:10px 14px}
+.big b{display:block;font-size:clamp(28px,6vw,40px);line-height:1.1}
+.big span{font-size:14px;color:var(--soft);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{background:#FDECEB;color:#B51F2B;border-radius:999px;padding:4px 12px;font-weight:800;white-space:nowrap}
+.chips.ok span{background:#E7F3EA;color:#1E5B2E}
+.link{border:0;background:none;padding:0 2px;color:#B51F2B;font-weight:900;text-decoration:underline;text-underline-offset:3px;min-height:32px}
+.namerow{display:flex;gap:10px;flex-wrap:wrap}
+.namerow input{flex:1 1 12em;font:inherit;font-size:20px;font-weight:800;color:var(--ink);border:3px solid var(--line);border-radius:16px;padding:10px 14px;min-height:52px;user-select:text}
+.namerow input:focus{outline:none;border-color:var(--blue)}
+.more{display:flex;flex-wrap:wrap;gap:8px}
+.more button,.mbtn{border:2px solid var(--line);background:#fff;border-radius:999px;padding:8px 16px;font-weight:800;min-height:44px;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center}
+.more button[aria-pressed=true]{border-color:var(--red);background:#FDECEB}
+.morebox{margin-top:10px;font-size:15px}
+.morebox p{margin:8px 0}
+.qrimg{display:block;width:min(220px,70%);margin:8px 0;image-rendering:pixelated}
+.morebox code{display:block;overflow-wrap:anywhere;margin:6px 0;font-weight:700}
+.exbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.note{font-size:14px;color:var(--soft);font-weight:700;margin-top:10px}
+@media(max-width:460px){.hud{border-bottom:1px solid var(--line);gap:6px}.icon{width:40px;height:40px}}
+@media(max-width:420px){.where span{display:none}.stars{font-size:18px;padding:5px 12px 5px 8px}.pill{padding:10px 12px}}
+@media(prefers-reduced-motion:reduce){.tile.show{animation:none}.tile.bad{animation:none}}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.brand img{width:61px;height:66px;flex:none}
+.brand span{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--red2)}
+.tile{font-weight:800}
+.stars{background:#FFF3D6}
+.card.wide{width:min(920px,100%)}
+.thead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.qrbox{width:min(300px,82%);margin:8px auto;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff}
+.qrbox svg{display:block;width:100%;height:auto}
+.cwho{margin:4px 0;text-align:center;font-weight:800;font-size:22px}
+#teach video{display:block;width:100%;max-height:42vh;object-fit:cover;border-radius:16px;background:#1C1B1B;margin:8px 0}
+#tPaste{font-size:16px!important}
+.plist{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.prow{display:grid;grid-template-columns:minmax(0,2fr) 3em minmax(0,1fr) 3.5em;grid-template-areas:"n c b p" "s s s s";align-items:center;gap:4px 10px;text-align:left;border:2px solid var(--line);background:#fff;border-radius:16px;padding:10px 14px;min-height:56px}
+.prow:hover{border-color:var(--red)}
+.prow b{grid-area:n;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prow>span:nth-of-type(1){grid-area:c;font-weight:800;color:var(--red2)}
+.prow .bar{grid-area:b;margin:0}
+.prow .pn{grid-area:p;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.prow .pl2{grid-area:s;font-size:13px;color:var(--soft);font-weight:700}
+.big div{min-width:0}
+.btn.go{flex:1 1 11em}
+.card.wide .grid{max-width:560px}
+.ov{top:var(--hud,0px)}
+</style>
+</head>
+<body>
+<div id="app">
+<header class="hud">
+  <button class="pill" id="home" data-t="menu">Menu</button>
+  <div class="where"><b id="pName" data-t="title">Chinook's Rocket</b><span id="prog"></span></div>
+  <div class="stars" id="starsBox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.3 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z" fill="#F2B705" stroke="#C58F00" stroke-width="1.5" stroke-linejoin="round"/></svg><span id="starN">0</span></div>
+  <button class="icon" id="mus"><svg viewBox="0 0 24 24" fill="#1C1B1B" aria-hidden="true"><path d="M9 17.5V5l11-2v12.5" fill="none" stroke="#1C1B1B" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="3"/><circle cx="17.5" cy="15.5" r="3"/><path id="musX" d="M3 3l18 18" stroke="#e03d6e" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+  <button class="icon" id="snd"><svg viewBox="0 0 24 24" fill="none" stroke="#1C1B1B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#1C1B1B"/><path id="wave" d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg></button>
+  <button class="icon" id="gear"><svg viewBox="0 0 24 24" fill="none" stroke="#1C1B1B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button>
+</header>
+
+<section id="stage">
+  <canvas id="cv"></canvas>
+  <div id="combo"></div>
+  <div id="msg" aria-live="polite"></div>
+  <div id="explain"><div class="ex" id="exBox"></div></div>
+</section>
+
+<section id="pad">
+  <button class="tile" id="t0"><i>1</i><span>–</span></button>
+  <button class="tile" id="t1"><i>2</i><span>–</span></button>
+  <button class="tile" id="t2"><i>3</i><span>–</span></button>
+  <button class="tile" id="t3"><i>4</i><span>–</span></button>
+</section>
+
+<div class="ov on" id="menu"><div class="card">
+  <div class="brand"><img src="maplebear.png" alt="Maple Bear Canadian School" width="61" height="66"><span data-t="by"></span></div>
+  <h1 data-t="title"></h1>
+  <p class="lead"><span id="lead"></span> <button class="link" id="editName" data-t="changeName"></button></p>
+  <div id="whoRow"></div>
+  <div class="lab" data-t="where"></div>
+  <div class="planets" id="planets"></div>
+  <div class="lab" data-t="how"></div>
+  <div class="seg" id="modes">
+    <button data-m="calm"><b data-t="calm"></b><span data-t="calmD"></span></button>
+    <button data-m="turbo"><b data-t="turbo"></b><span data-t="turboD"></span></button>
+  </div>
+  <div class="row">
+    <button class="btn go" id="go" data-t="go"></button>
+    <button class="btn" id="toAlbum" data-t="album"></button>
+  </div>
+</div></div>
+
+<div class="ov" id="album"><div class="card">
+  <h2 data-t="album"></h2>
+  <p class="lead" id="albLead"></p>
+  <div class="grid" id="grid"></div>
+  <div class="legend">
+    <span><i style="background:#eef1f6"></i><em data-t="lg0"></em></span>
+    <span><i style="background:#ff8fb0"></i><em data-t="lg1"></em></span>
+    <span><i style="background:#ffd23f"></i><em data-t="lg2"></em></span>
+    <span><i style="background:#7bd389"></i><em data-t="lg3"></em></span>
+    <span><i style="background:#22b573"></i><em data-t="lg4"></em></span>
+  </div>
+  <div class="row">
+    <button class="btn go" id="albBack" data-t="albBack"></button>
+    <button class="btn" id="toCard" data-t="myCard"></button>
+    <button class="btn" id="reset"></button>
+  </div>
+</div></div>
+
+<div class="ov" id="sum"><div class="card">
+  <h2 id="sumT"></h2>
+  <div class="big" id="sumBig"></div>
+  <div id="sumLists"></div>
+  <div class="row">
+    <button class="btn go" id="again" data-t="again"></button>
+    <button class="btn" id="sumMenu" data-t="other"></button>
+    <button class="btn" id="sumAlbum" data-t="albumShort"></button>
+    <button class="btn" id="sumCard" data-t="myCard"></button>
+  </div>
+</div></div>
+
+<div class="ov" id="card"><div class="card">
+  <h2 data-t="cardT"></h2>
+  <div id="cardNeed">
+    <p class="lead" data-t="cardNeed"></p>
+    <label class="lab" style="display:block" for="cName" data-t="nameL"></label>
+    <div class="namerow"><input id="cName" maxlength="24" autocomplete="off" spellcheck="false"></div>
+    <label class="lab" style="display:block" for="cCls" data-t="cls"></label>
+    <div class="namerow"><input id="cCls" maxlength="10" placeholder="2A" autocomplete="off" spellcheck="false"><button class="btn go" id="cSave" data-t="save"></button></div>
+  </div>
+  <div id="cardShow">
+    <p class="lead" data-t="cardLead"></p>
+    <p class="cwho" id="cardWho"></p>
+    <div class="qrbox" id="cardQR"></div>
+    <p class="note" id="cardSum" style="text-align:center"></p>
+    <div class="row"><button class="btn" id="cardCopy"></button><button class="btn" id="cardShare" data-t="share"></button></div>
+  </div>
+  <div class="row"><button class="btn go" id="cardClose" data-t="close"></button></div>
+</div></div>
+
+<div class="ov" id="teach"><div class="card wide" id="teachBox"></div></div>
+<div class="ov" id="imp"><div class="card" id="impBox"></div></div>
+
+<div class="ov" id="set"><div class="card">
+  <h2 data-t="setT"></h2>
+  <label class="lab" style="display:block" for="nameIn" data-t="nameL"></label>
+  <div class="namerow"><input id="nameIn" maxlength="20" placeholder="Explorer" autocomplete="off" spellcheck="false"><button class="btn" id="nameSave" data-t="save"></button></div>
+  <p class="note" data-t="nameD"></p>
+  <label class="lab" style="display:block" for="clsIn" data-t="cls"></label>
+  <div class="namerow"><input id="clsIn" maxlength="10" placeholder="2A" autocomplete="off" spellcheck="false"></div>
+  <p class="note" data-t="clsD"></p>
+  <div class="lab" data-t="players"></div>
+  <div class="more" id="playersBox"></div>
+  <div class="lab" data-t="langL"></div>
+  <div class="seg" id="langs"><button data-l="en" lang="en"><b>English</b></button><button data-l="pl" lang="pl"><b>Polski</b></button><button data-l="de" lang="de"><b>Deutsch</b></button><button data-l="es" lang="es"><b>Español</b></button><button data-l="fr" lang="fr"><b>Français</b></button><button data-l="zh" lang="zh"><b>中文</b></button><button data-l="uk" lang="uk"><b>Українська</b></button><button data-l="lv" lang="lv"><b>Latviešu</b></button></div>
+  <div class="lab" data-t="speakL"></div>
+  <div class="seg" id="speaks">
+    <button data-s="1"><b data-t="speak1"></b><span data-t="speak1D"></span></button>
+    <button data-s="0"><b data-t="speak0"></b><span data-t="speak0D"></span></button>
+  </div>
+  <div class="lab" data-t="teachT"></div>
+  <div class="more"><button id="toTeach" data-t="teachBtn"></button></div>
+  <div class="lab" data-t="title"></div>
+  <div class="more" id="moreBtns">
+    <button data-more="about" data-t="m_about"></button>
+    <button data-more="share" data-t="m_share"></button>
+    <button data-more="terms" data-t="m_terms"></button>
+  </div>
+  <div class="morebox" id="moreBox"></div>
+  <div class="row"><button class="btn go" id="setClose" data-t="done"></button></div>
+</div></div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const key=(a,b)=>a<=b?a+'-'+b:b+'-'+a;
+const gen=(as,bs)=>{const s=new Set();as.forEach(a=>bs.forEach(b=>s.add(key(a,b))));return[...s]};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const pl=(n,one,few,many)=>{if(n===1)return one;const d=n%10,h=n%100;return d>=2&&d<=4&&!(h>=12&&h<=14)?few:many};
+const fmt=k=>k.replace('-',' × ');
+
+const PLANETS=[
+  {id:'rozgrzewka',col:'#D99A1E',keys:gen([2,5,10],range(1,10))},
+  {id:'lustro',col:'#2F6DB5',keys:gen([3,4],range(1,10))},
+  {id:'kwadracik',col:'#8A5A9E',keys:range(2,10).map(n=>key(n,n))},
+  {id:'trudne',col:'#CF1F25',keys:gen([6,7,8,9],range(2,10))},
+  {id:'galaktyka',col:'#2E7D4F',keys:gen(range(2,10),range(2,10))}
+];
+const pName=p=>PN[p.id][LG()][0],pDesc=p=>PN[p.id][LG()][1];
+
+let S={boxes:{},stars:0,times:[],planet:'rozgrzewka',mode:'calm',sound:true,fun:false,music:true,name:'',lang:'en',speak:false};
+const APP_URL='https://zondelekpp-wq.github.io/RakietaChinooka/';
+const TX={"en":{"menu":"Menu","ready":"Ready for take-off","prog":"Question {i} of {n}","left":"{t} left","lead":"Hi, {n}! Chinook is ready for take-off. Pick a planet and fly to collect stars. Any sum that gives you trouble comes back soon, until it becomes your friend.","changeName":"Change name","where":"Where are we flying?","how":"How are we flying?","calm":"Calm flight","calmD":"No clock, 15 questions","turbo":"Turbo flight","turboD":"60 seconds to collect stars","go":"Go!","album":"Star album","albumShort":"Album","lg0":"not yet","lg1":"practising","lg2":"getting better","lg3":"almost","lg4":"mastered","albBack":"Back to the rocket","reset":"Start over","resetSure":"Sure? Tap again","albLead":"Mastered: {d} of 55 sums. Your pace is about {p} s per sum.","albEmpty":"Your stars will grow here. Each sum changes colour as you remember it better.","sumGood":"Bravo, {n}!","sumOk":"Nice flight, {n}!","starsF":["star this flight","stars this flight"],"correct":"correct answers","pace":"your pace","newM":"Newly mastered","trouble":"Let's practise next time","smooth":"Everything went smoothly. Try a harder planet!","again":"Fly again","other":"Another planet","late":"That planet flew away. Look:","wrong":"Almost! Look:","next":"Next","listen":"Listen","fast":["Great, {n}!","Lightning fast!","Awesome!","Bravo, {n}!"],"slow":"Right! {q}","rain":"Rainbow flight! +1 star each","streak":"Streak {c}","rainbow":"Rainbow! {c}","once":"Once more!","yay":"Yay!","setT":"Settings for grown-ups","nameL":"Child's name","nameD":"The rocket greets and cheers using this name.","save":"Save","saved":"Saved","langL":"Language","speakL":"Read aloud","speak1":"Read sums aloud","speak1D":"Every sum and explanation is read out","speak0":"Only when I tap","speak0D":"Tap the planet or Listen to hear it","m_about":"About","m_share":"Share","m_terms":"Terms and privacy","done":"Done","copy":"Copy link","copied":"Copied","aSound":"Sound","aMusic":"Music","aSettings":"Settings","aStars":"Stars collected","times":"{a} times {b}","count":"Count in {b}s:","rowsTpl":"{a} {R} of {b} {D}.","rowF":["row","rows"],"dotF":["dot","dots"],"is":"{a} times {b} is {c}.","title":"Chinook's Rocket","defName":"Explorer","by":"Maple Bear Katowice","cls":"Class","clsD":"For example 2A. The teacher sees progress grouped by class.","players":"Players on this device","addPlayer":"+ Add a player","delPlayer":"Remove this player","delSure":"Sure? Tap again","who":"Who is playing?","newPlayer":"New player","myCard":"My card for the teacher","cardT":"My progress card","cardLead":"Show this code to your teacher. They scan it in the teacher area.","cardNeed":"First write your name and class, so your teacher knows whose card it is.","cardSum":"{d} of 55 sums mastered · flights: {f}","copyLink":"Copy link","share":"Send link","close":"Close","teachBtn":"Open the teacher area","teachT":"Teacher area","pinNew":"Create a PIN for the teacher area (4–6 digits). Children won’t be able to open it.","pinIn":"Enter the PIN","pinBad":"Wrong PIN","pinShort":"Use 4–6 digits","open":"Open","lock":"Lock","teachHelp":"How to collect progress: the child opens the Star album and taps “My card for the teacher”. Scan the code with this phone’s camera, or paste a link sent by a parent. A child who plays at school and at home has two cards – scan both and they are combined. Everything stays only on this device.","scan":"Scan a card","paste":"Paste a link or code","add":"Add","addedN":"Added: {n}","badCode":"That doesn’t look like a progress card.","allCls":"All classes","noPupils":"No cards yet. Collect the first one using the steps above.","hardest":"Hardest sums in this group","classGrid":"How the group is doing","none":"None yet – great!","mastered":"mastered","lastP":"last played","flightsL":"flights","acc":"correct","devices":"devices","today":"today","yesterday":"yesterday","daysAgo":"{d} days ago","back":"Back","delPupil":"Remove this pupil","impT":"Progress card","impLead":"{n}, class {c}: {d} of 55 sums mastered.","impAdd":"Add to the teacher area","cancel":"Cancel","camNo":"The in-app scanner isn’t available on this device. Scan the code with the phone’s camera app instead, or paste the link.","resetTeach":"Forgot the PIN? Reset the teacher area (deletes collected cards)","csv":"Copy as a table","pupilsN":"pupils","privacyCard":"The progress card (QR code or link) holds only the child’s name, class and results. It goes straight from the child’s device to the teacher’s device, never through a server."},"pl":{"menu":"Menu","ready":"Gotowi do startu","prog":"Działanie {i} z {n}","left":"Zostało {t}","lead":"Cześć, {n}! Chinook jest gotowy do startu. Wybierz planetę i leć zbierać gwiazdki. Każde działanie, które sprawi kłopot, wróci za chwilę jeszcze raz, aż zostanie Twoim przyjacielem.","changeName":"Zmień imię","where":"Dokąd lecimy?","how":"Jak lecimy?","calm":"Spokojny lot","calmD":"Bez zegara, 15 działań","turbo":"Turbo lot","turboD":"60 sekund na gwiazdki","go":"Start!","album":"Album gwiazd","albumShort":"Album","lg0":"jeszcze nie","lg1":"ćwiczymy","lg2":"coraz lepiej","lg3":"prawie","lg4":"opanowane","albBack":"Wracam do rakiety","reset":"Zacznij od nowa","resetSure":"Na pewno? Kliknij jeszcze raz","albLead":"Opanowane: {d} z 55 działań. Twoje tempo to około {p} s na działanie.","albEmpty":"Tu będą rosły Twoje gwiazdy. Każde działanie zmienia kolor, gdy coraz lepiej je pamiętasz.","sumGood":"Brawo, {n}!","sumOk":"Dobry lot, {n}!","starsF":["gwiazdka w tym locie","gwiazdki w tym locie","gwiazdek w tym locie"],"correct":"dobrych odpowiedzi","pace":"Twoje tempo","newM":"Nowe opanowane","trouble":"Poćwiczymy następnym razem","smooth":"Wszystko poszło gładko. Spróbuj trudniejszej planety!","again":"Leć jeszcze raz","other":"Inna planeta","late":"Ta planeta odleciała. Zobacz:","wrong":"Prawie! Zobacz:","next":"Dalej","listen":"Posłuchaj","fast":["Super, {n}!","Błyskawica!","Ekstra!","Brawo, {n}!"],"slow":"Dobrze! {q}","rain":"Tęczowy lot! +1 gwiazdka za każde","streak":"Seria {c}","rainbow":"Tęczowy lot! {c}","once":"Jeszcze raz!","yay":"Hura!","setT":"Ustawienia dla dorosłych","nameL":"Imię dziecka","nameD":"Rakieta wita i chwali tym imieniem.","save":"Zapisz","saved":"Zapisano","langL":"Język","speakL":"Czytanie na głos","speak1":"Czytaj działania na głos","speak1D":"Każde działanie i wyjaśnienie jest czytane","speak0":"Tylko gdy stuknę","speak0D":"Stuknij planetę albo Posłuchaj","m_about":"O aplikacji","m_share":"Udostępnij","m_terms":"Regulamin i prywatność","done":"Gotowe","copy":"Kopiuj link","copied":"Skopiowano","aSound":"Dźwięk","aMusic":"Muzyka","aSettings":"Ustawienia","aStars":"Zebrane gwiazdki","times":"{a} razy {b}","count":"Liczymy po {b}:","rowsTpl":"{a} {R} po {b} {D}.","rowF":["rząd","rzędy","rzędów"],"dotF":["kropce","kropki","kropek"],"is":"{a} razy {b} to {c}.","title":"Rakieta Chinooka","defName":"Odkrywco","by":"Maple Bear Katowice","cls":"Klasa","clsD":"Na przykład 2A. Nauczyciel widzi postępy pogrupowane według klas.","players":"Gracze na tym urządzeniu","addPlayer":"+ Dodaj gracza","delPlayer":"Usuń tego gracza","delSure":"Na pewno? Kliknij jeszcze raz","who":"Kto gra?","newPlayer":"Nowy gracz","myCard":"Moja karta dla nauczyciela","cardT":"Moja karta postępów","cardLead":"Pokaż ten kod nauczycielowi. Zeskanuje go w części dla nauczyciela.","cardNeed":"Najpierw wpisz imię i klasę, żeby nauczyciel wiedział, czyja to karta.","cardSum":"Opanowane: {d} z 55 działań · lotów: {f}","copyLink":"Kopiuj link","share":"Wyślij link","close":"Zamknij","teachBtn":"Otwórz część dla nauczyciela","teachT":"Część dla nauczyciela","pinNew":"Ustaw PIN do części dla nauczyciela (4–6 cyfr). Dzieci nie będą mogły jej otworzyć.","pinIn":"Wpisz PIN","pinBad":"Zły PIN","pinShort":"Wpisz 4–6 cyfr","open":"Otwórz","lock":"Zablokuj","teachHelp":"Jak zbierać postępy: dziecko otwiera Album gwiazd i stuka „Moja karta dla nauczyciela”. Zeskanuj kod aparatem tego telefonu albo wklej link wysłany przez rodzica. Dziecko, które gra w szkole i w domu, ma dwie karty – zeskanuj obie, a wyniki się połączą. Wszystko zostaje tylko na tym urządzeniu.","scan":"Zeskanuj kartę","paste":"Wklej link albo kod","add":"Dodaj","addedN":"Dodano: {n}","badCode":"To nie wygląda na kartę postępów.","allCls":"Wszystkie klasy","noPupils":"Nie ma jeszcze kart. Zbierz pierwszą według kroków powyżej.","hardest":"Najtrudniejsze działania w tej grupie","classGrid":"Jak idzie grupie","none":"Na razie brak – super!","mastered":"opanowane","lastP":"ostatnia gra","flightsL":"loty","acc":"dobrych","devices":"urządzenia","today":"dziś","yesterday":"wczoraj","daysAgo":"{d} dni temu","back":"Wróć","delPupil":"Usuń tego ucznia","impT":"Karta postępów","impLead":"{n}, klasa {c}: opanowane {d} z 55 działań.","impAdd":"Dodaj do części dla nauczyciela","cancel":"Anuluj","camNo":"Skaner w aplikacji nie działa na tym urządzeniu. Zeskanuj kod zwykłym aparatem telefonu albo wklej link.","resetTeach":"Nie pamiętasz PIN-u? Wyczyść część dla nauczyciela (usuwa zebrane karty)","csv":"Kopiuj jako tabelę","pupilsN":"uczniów","privacyCard":"Karta postępów (kod QR albo link) zawiera tylko imię, klasę i wyniki dziecka. Trafia prosto z urządzenia dziecka na urządzenie nauczyciela, nigdy przez serwer."},"de":{"menu":"Menü","ready":"Bereit zum Start","prog":"Aufgabe {i} von {n}","left":"Noch {t}","lead":"Hallo, {n}! Chinook ist startklar. Such dir einen Planeten aus und flieg los, Sterne sammeln. Jede Aufgabe, die schwierig ist, kommt bald wieder – bis sie deine Freundin wird.","changeName":"Namen ändern","where":"Wohin fliegen wir?","how":"Wie fliegen wir?","calm":"Ruhiger Flug","calmD":"Ohne Uhr, 15 Aufgaben","turbo":"Turbo-Flug","turboD":"60 Sekunden zum Sternesammeln","go":"Los!","album":"Sternealbum","albumShort":"Album","lg0":"noch nicht","lg1":"wir üben","lg2":"immer besser","lg3":"fast","lg4":"geschafft","albBack":"Zurück zur Rakete","reset":"Neu anfangen","resetSure":"Sicher? Nochmal tippen","albLead":"Geschafft: {d} von 55 Aufgaben. Dein Tempo: etwa {p} s pro Aufgabe.","albEmpty":"Hier wachsen deine Sterne. Jede Aufgabe ändert ihre Farbe, je besser du sie kannst.","sumGood":"Bravo, {n}!","sumOk":"Schöner Flug, {n}!","starsF":["Stern in diesem Flug","Sterne in diesem Flug"],"correct":"richtige Antworten","pace":"dein Tempo","newM":"Neu geschafft","trouble":"Üben wir nächstes Mal","smooth":"Alles lief super. Probier einen schwierigeren Planeten!","again":"Nochmal fliegen","other":"Anderer Planet","late":"Dieser Planet ist weggeflogen. Schau:","wrong":"Fast! Schau:","next":"Weiter","listen":"Anhören","fast":["Super, {n}!","Blitzschnell!","Klasse!","Bravo, {n}!"],"slow":"Richtig! {q}","rain":"Regenbogenflug! +1 Stern für jede","streak":"Serie {c}","rainbow":"Regenbogen! {c}","once":"Nochmal!","yay":"Juhu!","setT":"Einstellungen für Erwachsene","nameL":"Name des Kindes","nameD":"Die Rakete begrüßt und lobt mit diesem Namen.","save":"Speichern","saved":"Gespeichert","langL":"Sprache","speakL":"Vorlesen","speak1":"Aufgaben vorlesen","speak1D":"Jede Aufgabe und Erklärung wird vorgelesen","speak0":"Nur wenn ich tippe","speak0D":"Tippe auf den Planeten oder auf Anhören","m_about":"Über die App","m_share":"Teilen","m_terms":"Nutzungsbedingungen und Datenschutz","done":"Fertig","copy":"Link kopieren","copied":"Kopiert","aSound":"Ton","aMusic":"Musik","aSettings":"Einstellungen","aStars":"Gesammelte Sterne","times":"{a} mal {b}","count":"Wir zählen in {b}er-Schritten:","rowsTpl":"{a} {R} mit je {b} {D}.","rowF":["Reihe","Reihen"],"dotF":["Punkt","Punkten"],"is":"{a} mal {b} ist {c}.","title":"Chinooks Rakete","defName":"Entdecker","by":"Maple Bear Katowice","cls":"Klasse","clsD":"Zum Beispiel 2A. Die Lehrkraft sieht den Fortschritt nach Klassen sortiert.","players":"Spieler auf diesem Gerät","addPlayer":"+ Spieler hinzufügen","delPlayer":"Diesen Spieler entfernen","delSure":"Sicher? Nochmal tippen","who":"Wer spielt?","newPlayer":"Neuer Spieler","myCard":"Meine Karte für die Lehrkraft","cardT":"Meine Fortschrittskarte","cardLead":"Zeig diesen Code deiner Lehrkraft. Sie scannt ihn im Lehrerbereich.","cardNeed":"Schreib zuerst deinen Namen und deine Klasse, damit die Lehrkraft weiß, wessen Karte das ist.","cardSum":"{d} von 55 Aufgaben geschafft · Flüge: {f}","copyLink":"Link kopieren","share":"Link senden","close":"Schließen","teachBtn":"Lehrerbereich öffnen","teachT":"Lehrerbereich","pinNew":"Lege eine PIN für den Lehrerbereich fest (4–6 Ziffern). Kinder können ihn dann nicht öffnen.","pinIn":"PIN eingeben","pinBad":"Falsche PIN","pinShort":"4–6 Ziffern verwenden","open":"Öffnen","lock":"Sperren","teachHelp":"So sammelst du den Fortschritt: Das Kind öffnet das Sternealbum und tippt auf „Meine Karte für die Lehrkraft“. Scanne den Code mit der Kamera dieses Telefons oder füge einen Link ein, den Eltern geschickt haben. Ein Kind, das in der Schule und zu Hause spielt, hat zwei Karten – scanne beide, sie werden zusammengeführt. Alles bleibt nur auf diesem Gerät.","scan":"Karte scannen","paste":"Link oder Code einfügen","add":"Hinzufügen","addedN":"Hinzugefügt: {n}","badCode":"Das sieht nicht wie eine Fortschrittskarte aus.","allCls":"Alle Klassen","noPupils":"Noch keine Karten. Sammle die erste wie oben beschrieben.","hardest":"Schwierigste Aufgaben in dieser Gruppe","classGrid":"So steht die Gruppe","none":"Noch keine – super!","mastered":"geschafft","lastP":"zuletzt gespielt","flightsL":"Flüge","acc":"richtig","devices":"Geräte","today":"heute","yesterday":"gestern","daysAgo":"vor {d} Tagen","back":"Zurück","delPupil":"Dieses Kind entfernen","impT":"Fortschrittskarte","impLead":"{n}, Klasse {c}: {d} von 55 Aufgaben geschafft.","impAdd":"Zum Lehrerbereich hinzufügen","cancel":"Abbrechen","camNo":"Der Scanner in der App ist auf diesem Gerät nicht verfügbar. Scanne den Code mit der Kamera-App oder füge den Link ein.","resetTeach":"PIN vergessen? Lehrerbereich zurücksetzen (löscht gesammelte Karten)","csv":"Als Tabelle kopieren","pupilsN":"Kinder","privacyCard":"Die Fortschrittskarte (QR-Code oder Link) enthält nur Name, Klasse und Ergebnisse des Kindes. Sie geht direkt vom Gerät des Kindes auf das Gerät der Lehrkraft, nie über einen Server."},"es":{"menu":"Menú","ready":"Listos para despegar","prog":"Pregunta {i} de {n}","left":"Quedan {t}","lead":"¡Hola, {n}! Chinook está listo para despegar. Elige un planeta y vuela a recoger estrellas. Cada multiplicación que te cueste vuelve pronto, hasta que se haga tu amiga.","changeName":"Cambiar nombre","where":"¿Adónde volamos?","how":"¿Cómo volamos?","calm":"Vuelo tranquilo","calmD":"Sin reloj, 15 preguntas","turbo":"Vuelo turbo","turboD":"60 segundos para recoger estrellas","go":"¡Vamos!","album":"Álbum de estrellas","albumShort":"Álbum","lg0":"todavía no","lg1":"practicando","lg2":"cada vez mejor","lg3":"casi","lg4":"dominada","albBack":"Volver al cohete","reset":"Empezar de nuevo","resetSure":"¿Seguro? Toca otra vez","albLead":"Dominadas: {d} de 55 multiplicaciones. Tu ritmo es de unos {p} s por pregunta.","albEmpty":"Aquí crecerán tus estrellas. Cada multiplicación cambia de color cuando la recuerdas mejor.","sumGood":"¡Bravo, {n}!","sumOk":"¡Buen vuelo, {n}!","starsF":["estrella en este vuelo","estrellas en este vuelo"],"correct":"respuestas correctas","pace":"tu ritmo","newM":"Recién dominadas","trouble":"Las practicaremos la próxima vez","smooth":"Todo fue genial. ¡Prueba un planeta más difícil!","again":"Volar otra vez","other":"Otro planeta","late":"Ese planeta se fue volando. Mira:","wrong":"¡Casi! Mira:","next":"Siguiente","listen":"Escuchar","fast":["¡Genial, {n}!","¡Rapidísimo!","¡Increíble!","¡Bravo, {n}!"],"slow":"¡Bien! {q}","rain":"¡Vuelo arcoíris! +1 estrella cada una","streak":"Racha {c}","rainbow":"¡Arcoíris! {c}","once":"¡Otra vez!","yay":"¡Bien!","setT":"Ajustes para adultos","nameL":"Nombre del niño o la niña","nameD":"El cohete saluda y anima con este nombre.","save":"Guardar","saved":"Guardado","langL":"Idioma","speakL":"Leer en voz alta","speak1":"Leer las preguntas en voz alta","speak1D":"Cada pregunta y explicación se lee en voz alta","speak0":"Solo cuando toque","speak0D":"Toca el planeta o Escuchar","m_about":"Sobre la app","m_share":"Compartir","m_terms":"Condiciones y privacidad","done":"Listo","copy":"Copiar enlace","copied":"Copiado","aSound":"Sonido","aMusic":"Música","aSettings":"Ajustes","aStars":"Estrellas conseguidas","times":"{a} por {b}","count":"Contamos de {b} en {b}:","rowsTpl":"{a} {R} de {b} {D}.","rowF":["fila","filas"],"dotF":["punto","puntos"],"is":"{a} por {b} es {c}.","title":"El cohete de Chinook","defName":"Explorador","by":"Maple Bear Katowice","cls":"Clase","clsD":"Por ejemplo 2A. El profesor ve el progreso agrupado por clases.","players":"Jugadores en este dispositivo","addPlayer":"+ Añadir jugador","delPlayer":"Quitar este jugador","delSure":"¿Seguro? Toca otra vez","who":"¿Quién juega?","newPlayer":"Nuevo jugador","myCard":"Mi tarjeta para el profe","cardT":"Mi tarjeta de progreso","cardLead":"Enseña este código a tu profe. Lo escanea en el área del profesor.","cardNeed":"Primero escribe tu nombre y tu clase, para que tu profe sepa de quién es la tarjeta.","cardSum":"{d} de 55 multiplicaciones dominadas · vuelos: {f}","copyLink":"Copiar enlace","share":"Enviar enlace","close":"Cerrar","teachBtn":"Abrir el área del profesor","teachT":"Área del profesor","pinNew":"Crea un PIN para el área del profesor (4–6 cifras). Los niños no podrán abrirla.","pinIn":"Escribe el PIN","pinBad":"PIN incorrecto","pinShort":"Usa 4–6 cifras","open":"Abrir","lock":"Bloquear","teachHelp":"Cómo recoger el progreso: el niño abre el Álbum de estrellas y toca «Mi tarjeta para el profe». Escanea el código con la cámara de este teléfono o pega un enlace enviado por la familia. Un niño que juega en el cole y en casa tiene dos tarjetas: escanea las dos y se combinan. Todo se queda solo en este dispositivo.","scan":"Escanear tarjeta","paste":"Pega un enlace o código","add":"Añadir","addedN":"Añadido: {n}","badCode":"Esto no parece una tarjeta de progreso.","allCls":"Todas las clases","noPupils":"Aún no hay tarjetas. Recoge la primera siguiendo los pasos de arriba.","hardest":"Las multiplicaciones más difíciles del grupo","classGrid":"Cómo va el grupo","none":"De momento ninguna. ¡Genial!","mastered":"dominadas","lastP":"última partida","flightsL":"vuelos","acc":"aciertos","devices":"dispositivos","today":"hoy","yesterday":"ayer","daysAgo":"hace {d} días","back":"Volver","delPupil":"Quitar este alumno","impT":"Tarjeta de progreso","impLead":"{n}, clase {c}: {d} de 55 multiplicaciones dominadas.","impAdd":"Añadir al área del profesor","cancel":"Cancelar","camNo":"El escáner de la app no está disponible en este dispositivo. Escanea el código con la cámara del teléfono o pega el enlace.","resetTeach":"¿Olvidaste el PIN? Restablecer el área del profesor (borra las tarjetas)","csv":"Copiar como tabla","pupilsN":"alumnos","privacyCard":"La tarjeta de progreso (código QR o enlace) solo contiene el nombre, la clase y los resultados del niño. Va directamente del dispositivo del niño al del profesor, nunca pasa por un servidor."},"fr":{"menu":"Menu","ready":"Prêts au décollage","prog":"Question {i} sur {n}","left":"Encore {t}","lead":"Coucou, {n} ! Chinook est prêt à décoller. Choisis une planète et envole-toi pour ramasser des étoiles. Chaque calcul difficile revient bientôt, jusqu’à ce qu’il devienne ton ami.","changeName":"Changer le prénom","where":"Où allons-nous ?","how":"Comment volons-nous ?","calm":"Vol tranquille","calmD":"Sans chrono, 15 questions","turbo":"Vol turbo","turboD":"60 secondes pour les étoiles","go":"C’est parti !","album":"Album d’étoiles","albumShort":"Album","lg0":"pas encore","lg1":"on s’entraîne","lg2":"de mieux en mieux","lg3":"presque","lg4":"maîtrisé","albBack":"Retour à la fusée","reset":"Recommencer","resetSure":"Sûr ? Touche encore","albLead":"Maîtrisés : {d} calculs sur 55. Ton rythme : environ {p} s par calcul.","albEmpty":"Tes étoiles pousseront ici. Chaque calcul change de couleur quand tu le retiens mieux.","sumGood":"Bravo, {n} !","sumOk":"Joli vol, {n} !","starsF":["étoile pendant ce vol","étoiles pendant ce vol"],"correct":"bonnes réponses","pace":"ton rythme","newM":"Nouveaux calculs maîtrisés","trouble":"On s’entraînera la prochaine fois","smooth":"Tout s’est très bien passé. Essaie une planète plus difficile !","again":"Voler encore","other":"Autre planète","late":"Cette planète s’est envolée. Regarde :","wrong":"Presque ! Regarde :","next":"Suivant","listen":"Écouter","fast":["Super, {n} !","Rapide comme l’éclair !","Génial !","Bravo, {n} !"],"slow":"Juste ! {q}","rain":"Vol arc-en-ciel ! +1 étoile à chaque fois","streak":"Série {c}","rainbow":"Arc-en-ciel ! {c}","once":"Encore une fois !","yay":"Youpi !","setT":"Réglages pour les adultes","nameL":"Prénom de l’enfant","nameD":"La fusée salue et félicite avec ce prénom.","save":"Enregistrer","saved":"Enregistré","langL":"Langue","speakL":"Lecture à voix haute","speak1":"Lire les calculs à voix haute","speak1D":"Chaque calcul et explication est lu","speak0":"Seulement quand je touche","speak0D":"Touche la planète ou Écouter","m_about":"À propos","m_share":"Partager","m_terms":"Conditions et confidentialité","done":"Terminé","copy":"Copier le lien","copied":"Copié","aSound":"Son","aMusic":"Musique","aSettings":"Réglages","aStars":"Étoiles ramassées","times":"{a} fois {b}","count":"On compte de {b} en {b} :","rowsTpl":"{a} {R} de {b} {D}.","rowF":["rangée","rangées"],"dotF":["point","points"],"is":"{a} fois {b} font {c}.","title":"La fusée de Chinook","defName":"Explorateur","by":"Maple Bear Katowice","cls":"Classe","clsD":"Par exemple 2A. L’enseignant voit les progrès classés par classe.","players":"Joueurs sur cet appareil","addPlayer":"+ Ajouter un joueur","delPlayer":"Supprimer ce joueur","delSure":"Sûr ? Touche encore","who":"Qui joue ?","newPlayer":"Nouveau joueur","myCard":"Ma carte pour l’enseignant","cardT":"Ma carte de progrès","cardLead":"Montre ce code à ton enseignant. Il le scanne dans l’espace enseignant.","cardNeed":"Écris d’abord ton prénom et ta classe, pour que l’enseignant sache à qui est la carte.","cardSum":"{d} calculs maîtrisés sur 55 · vols : {f}","copyLink":"Copier le lien","share":"Envoyer le lien","close":"Fermer","teachBtn":"Ouvrir l’espace enseignant","teachT":"Espace enseignant","pinNew":"Crée un code PIN pour l’espace enseignant (4 à 6 chiffres). Les enfants ne pourront pas l’ouvrir.","pinIn":"Saisis le code PIN","pinBad":"Code PIN incorrect","pinShort":"4 à 6 chiffres","open":"Ouvrir","lock":"Verrouiller","teachHelp":"Pour recueillir les progrès : l’enfant ouvre l’Album d’étoiles et touche « Ma carte pour l’enseignant ». Scanne le code avec l’appareil photo de ce téléphone, ou colle un lien envoyé par les parents. Un enfant qui joue à l’école et à la maison a deux cartes : scanne les deux, elles sont réunies. Tout reste uniquement sur cet appareil.","scan":"Scanner une carte","paste":"Colle un lien ou un code","add":"Ajouter","addedN":"Ajouté : {n}","badCode":"Ce n’est pas une carte de progrès.","allCls":"Toutes les classes","noPupils":"Pas encore de carte. Recueille la première avec les étapes ci-dessus.","hardest":"Les calculs les plus difficiles du groupe","classGrid":"Où en est le groupe","none":"Aucun pour l’instant, bravo !","mastered":"maîtrisés","lastP":"dernière partie","flightsL":"vols","acc":"justes","devices":"appareils","today":"aujourd’hui","yesterday":"hier","daysAgo":"il y a {d} jours","back":"Retour","delPupil":"Supprimer cet élève","impT":"Carte de progrès","impLead":"{n}, classe {c} : {d} calculs maîtrisés sur 55.","impAdd":"Ajouter à l’espace enseignant","cancel":"Annuler","camNo":"Le scanner de l’app n’est pas disponible sur cet appareil. Scanne le code avec l’appareil photo du téléphone ou colle le lien.","resetTeach":"Code PIN oublié ? Réinitialiser l’espace enseignant (efface les cartes)","csv":"Copier sous forme de tableau","pupilsN":"élèves","privacyCard":"La carte de progrès (code QR ou lien) contient seulement le prénom, la classe et les résultats de l’enfant. Elle passe directement de l’appareil de l’enfant à celui de l’enseignant, jamais par un serveur."},"zh":{"menu":"菜单","ready":"准备起飞","prog":"第 {i} 题，共 {n} 题","left":"还剩 {t}","lead":"你好，{n}！Chinook 已经准备好起飞了。选一颗星球，飞去收集星星吧。难一点的算式很快会再出现，直到它变成你的好朋友。","changeName":"改名字","where":"我们飞去哪里？","how":"我们怎么飞？","calm":"慢慢飞","calmD":"不计时，15 道题","turbo":"涡轮飞行","turboD":"60 秒收集星星","go":"出发！","album":"星星相册","albumShort":"相册","lg0":"还没有","lg1":"练习中","lg2":"越来越好","lg3":"快会了","lg4":"已掌握","albBack":"回到火箭","reset":"重新开始","resetSure":"确定吗？再点一次","albLead":"已掌握：55 道中的 {d} 道。你的速度约为每题 {p} 秒。","albEmpty":"你的星星会在这里长大。记得越牢，算式的颜色就会变。","sumGood":"太棒了，{n}！","sumOk":"飞得不错，{n}！","starsF":["颗星星（本次飞行）"],"correct":"答对的题","pace":"你的速度","newM":"新掌握的","trouble":"下次再练习","smooth":"一切顺利！试试更难的星球吧！","again":"再飞一次","other":"换个星球","late":"那颗星球飞走了。看：","wrong":"差一点！看：","next":"下一个","listen":"听一听","fast":["太棒了，{n}！","快如闪电！","真厉害！","好样的，{n}！"],"slow":"对了！{q}","rain":"彩虹飞行！每题 +1 颗星","streak":"连对 {c}","rainbow":"彩虹！{c}","once":"再来一次！","yay":"耶！","setT":"家长设置","nameL":"孩子的名字","nameD":"火箭会用这个名字打招呼和表扬。","save":"保存","saved":"已保存","langL":"语言","speakL":"朗读","speak1":"朗读算式","speak1D":"每道算式和讲解都会读出来","speak0":"只在我点的时候","speak0D":"点星球或“听一听”","m_about":"关于","m_share":"分享","m_terms":"条款与隐私","done":"完成","copy":"复制链接","copied":"已复制","aSound":"声音","aMusic":"音乐","aSettings":"设置","aStars":"收集到的星星","times":"{a} 乘 {b}","count":"我们 {b} 个 {b} 个地数：","rowsTpl":"{a} {R}，每行 {b} {D}。","rowF":["行"],"dotF":["个点"],"is":"{a} 乘 {b} 等于 {c}。","title":"Chinook 的火箭","defName":"小探险家","by":"Maple Bear Katowice","cls":"班级","clsD":"例如 2A。老师会按班级查看进度。","players":"这台设备上的玩家","addPlayer":"+ 添加玩家","delPlayer":"删除这个玩家","delSure":"确定吗？再点一次","who":"谁在玩？","newPlayer":"新玩家","myCard":"给老师的进度卡","cardT":"我的进度卡","cardLead":"把这个码给老师看，老师会在教师区扫描。","cardNeed":"请先写上名字和班级，老师才知道这是谁的卡。","cardSum":"已掌握 55 道中的 {d} 道 · 飞行 {f} 次","copyLink":"复制链接","share":"发送链接","close":"关闭","teachBtn":"打开教师区","teachT":"教师区","pinNew":"为教师区设置 PIN 码（4–6 位数字），孩子就打不开了。","pinIn":"输入 PIN 码","pinBad":"PIN 码错误","pinShort":"请输入 4–6 位数字","open":"打开","lock":"锁定","teachHelp":"如何收集进度：孩子打开星星相册，点“给老师的进度卡”。用这部手机的相机扫描二维码，或粘贴家长发来的链接。在学校和家里都玩的孩子有两张卡——两张都扫描，结果会合并。所有数据只保存在这台设备上。","scan":"扫描进度卡","paste":"粘贴链接或代码","add":"添加","addedN":"已添加：{n}","badCode":"这看起来不是进度卡。","allCls":"所有班级","noPupils":"还没有进度卡。按照上面的步骤收集第一张。","hardest":"这个小组最难的算式","classGrid":"小组整体情况","none":"暂时没有——太棒了！","mastered":"已掌握","lastP":"最近一次","flightsL":"飞行","acc":"正确率","devices":"设备","today":"今天","yesterday":"昨天","daysAgo":"{d} 天前","back":"返回","delPupil":"删除这个学生","impT":"进度卡","impLead":"{n}，{c} 班：已掌握 55 道中的 {d} 道。","impAdd":"添加到教师区","cancel":"取消","camNo":"这台设备不支持应用内扫描。请用手机自带的相机扫描，或粘贴链接。","resetTeach":"忘记 PIN 码？重置教师区（会删除已收集的卡）","csv":"复制为表格","pupilsN":"名学生","privacyCard":"进度卡（二维码或链接）只包含孩子的名字、班级和成绩，直接从孩子的设备传到老师的设备，从不经过服务器。"},"uk":{"menu":"Меню","ready":"Готові до старту","prog":"Приклад {i} з {n}","left":"Залишилось {t}","lead":"Привіт, {n}! Chinook готовий до старту. Обери планету й лети збирати зірочки. Кожен приклад, який буде складним, скоро повернеться ще раз, аж поки не стане твоїм другом.","changeName":"Змінити ім’я","where":"Куди летимо?","how":"Як летимо?","calm":"Спокійний політ","calmD":"Без годинника, 15 прикладів","turbo":"Турбо-політ","turboD":"60 секунд на зірочки","go":"Старт!","album":"Альбом зірочок","albumShort":"Альбом","lg0":"ще ні","lg1":"тренуємо","lg2":"дедалі краще","lg3":"майже","lg4":"вивчено","albBack":"Назад до ракети","reset":"Почати спочатку","resetSure":"Точно? Натисни ще раз","albLead":"Вивчено: {d} з 55 прикладів. Твій темп – близько {p} с на приклад.","albEmpty":"Тут ростимуть твої зірочки. Кожен приклад змінює колір, коли ти краще його пам’ятаєш.","sumGood":"Браво, {n}!","sumOk":"Гарний політ, {n}!","starsF":["зірочка за цей політ","зірочки за цей політ","зірочок за цей політ"],"correct":"правильних відповідей","pace":"твій темп","newM":"Щойно вивчені","trouble":"Потренуємо наступного разу","smooth":"Усе пройшло гладко. Спробуй складнішу планету!","again":"Летіти ще раз","other":"Інша планета","late":"Ця планета полетіла. Дивись:","wrong":"Майже! Дивись:","next":"Далі","listen":"Послухати","fast":["Супер, {n}!","Блискавка!","Чудово!","Браво, {n}!"],"slow":"Правильно! {q}","rain":"Райдужний політ! +1 зірочка за кожен","streak":"Серія {c}","rainbow":"Веселка! {c}","once":"Ще раз!","yay":"Ура!","setT":"Налаштування для дорослих","nameL":"Ім’я дитини","nameD":"Ракета вітає й хвалить цим ім’ям.","save":"Зберегти","saved":"Збережено","langL":"Мова","speakL":"Читання вголос","speak1":"Читати приклади вголос","speak1D":"Кожен приклад і пояснення читаються вголос","speak0":"Лише коли натисну","speak0D":"Натисни планету або «Послухати»","m_about":"Про застосунок","m_share":"Поділитися","m_terms":"Умови й приватність","done":"Готово","copy":"Копіювати посилання","copied":"Скопійовано","aSound":"Звук","aMusic":"Музика","aSettings":"Налаштування","aStars":"Зібрані зірочки","times":"{a} помножити на {b}","count":"Рахуємо по {b}:","rowsTpl":"{a} {R} по {b} {D}.","rowF":["ряд","ряди","рядів"],"dotF":["крапці","крапки","крапок"],"is":"{a} помножити на {b} дорівнює {c}.","title":"Ракета Chinook","defName":"Досліднику","by":"Maple Bear Katowice","cls":"Клас","clsD":"Наприклад, 2A. Вчитель бачить прогрес, згрупований за класами.","players":"Гравці на цьому пристрої","addPlayer":"+ Додати гравця","delPlayer":"Видалити цього гравця","delSure":"Точно? Натисни ще раз","who":"Хто грає?","newPlayer":"Новий гравець","myCard":"Моя картка для вчителя","cardT":"Моя картка прогресу","cardLead":"Покажи цей код учителеві. Він відсканує його в розділі для вчителя.","cardNeed":"Спершу напиши своє ім’я та клас, щоб учитель знав, чия це картка.","cardSum":"Вивчено {d} з 55 прикладів · польотів: {f}","copyLink":"Копіювати посилання","share":"Надіслати посилання","close":"Закрити","teachBtn":"Відкрити розділ для вчителя","teachT":"Розділ для вчителя","pinNew":"Створи PIN для розділу вчителя (4–6 цифр). Діти не зможуть його відкрити.","pinIn":"Введи PIN","pinBad":"Неправильний PIN","pinShort":"Потрібно 4–6 цифр","open":"Відкрити","lock":"Заблокувати","teachHelp":"Як збирати прогрес: дитина відкриває Альбом зірочок і натискає «Моя картка для вчителя». Відскануй код камерою цього телефона або встав посилання, яке надіслали батьки. Дитина, яка грає в школі й удома, має дві картки – відскануй обидві, і вони об’єднаються. Усе залишається тільки на цьому пристрої.","scan":"Сканувати картку","paste":"Встав посилання або код","add":"Додати","addedN":"Додано: {n}","badCode":"Це не схоже на картку прогресу.","allCls":"Усі класи","noPupils":"Карток ще немає. Збери першу за кроками вище.","hardest":"Найважчі приклади в цій групі","classGrid":"Як справи в групи","none":"Поки немає – чудово!","mastered":"вивчено","lastP":"остання гра","flightsL":"польоти","acc":"правильних","devices":"пристрої","today":"сьогодні","yesterday":"учора","daysAgo":"{d} дн. тому","back":"Назад","delPupil":"Видалити цього учня","impT":"Картка прогресу","impLead":"{n}, клас {c}: вивчено {d} з 55 прикладів.","impAdd":"Додати до розділу вчителя","cancel":"Скасувати","camNo":"Сканер у застосунку недоступний на цьому пристрої. Відскануй код звичайною камерою телефона або встав посилання.","resetTeach":"Забули PIN? Очистити розділ учителя (видаляє зібрані картки)","csv":"Копіювати як таблицю","pupilsN":"учнів","privacyCard":"Картка прогресу (QR-код або посилання) містить лише ім’я, клас і результати дитини. Вона потрапляє з пристрою дитини прямо на пристрій учителя, ніколи через сервер."},"lv":{"menu":"Izvēlne","ready":"Gatavi startam","prog":"Uzdevums {i} no {n}","left":"Atlikušas {t}","lead":"Sveiki, {n}! Chinook ir gatavs startam. Izvēlies planētu un lido vākt zvaigznes. Katrs grūtais uzdevums drīz atgriezīsies, līdz kļūs par tavu draugu.","changeName":"Mainīt vārdu","where":"Kurp lidojam?","how":"Kā lidojam?","calm":"Mierīgs lidojums","calmD":"Bez pulksteņa, 15 uzdevumi","turbo":"Turbo lidojums","turboD":"60 sekundes zvaigznēm","go":"Starts!","album":"Zvaigžņu albums","albumShort":"Albums","lg0":"vēl ne","lg1":"trenējamies","lg2":"arvien labāk","lg3":"gandrīz","lg4":"apgūts","albBack":"Atpakaļ uz raķeti","reset":"Sākt no jauna","resetSure":"Tiešām? Pieskaries vēlreiz","albLead":"Apgūti: {d} no 55 uzdevumiem. Tavs temps ir apmēram {p} s uzdevumā.","albEmpty":"Šeit augs tavas zvaigznes. Katrs uzdevums maina krāsu, kad to atceries arvien labāk.","sumGood":"Bravo, {n}!","sumOk":"Labs lidojums, {n}!","starsF":["zvaigzne šajā lidojumā","zvaigznes šajā lidojumā"],"correct":"pareizas atbildes","pace":"tavs temps","newM":"Tikko apgūti","trouble":"Patrenēsimies nākamreiz","smooth":"Viss izdevās lieliski. Pamēģini grūtāku planētu!","again":"Lidot vēlreiz","other":"Cita planēta","late":"Šī planēta aizlidoja. Paskaties:","wrong":"Gandrīz! Paskaties:","next":"Tālāk","listen":"Klausīties","fast":["Super, {n}!","Zibensātri!","Lieliski!","Bravo, {n}!"],"slow":"Pareizi! {q}","rain":"Varavīksnes lidojums! +1 zvaigzne par katru","streak":"Sērija {c}","rainbow":"Varavīksne! {c}","once":"Vēlreiz!","yay":"Urrā!","setT":"Iestatījumi pieaugušajiem","nameL":"Bērna vārds","nameD":"Raķete sveic un uzslavē ar šo vārdu.","save":"Saglabāt","saved":"Saglabāts","langL":"Valoda","speakL":"Lasīšana balsī","speak1":"Lasīt uzdevumus balsī","speak1D":"Katrs uzdevums un skaidrojums tiek nolasīts","speak0":"Tikai kad pieskaros","speak0D":"Pieskaries planētai vai “Klausīties”","m_about":"Par lietotni","m_share":"Dalīties","m_terms":"Noteikumi un privātums","done":"Gatavs","copy":"Kopēt saiti","copied":"Nokopēts","aSound":"Skaņa","aMusic":"Mūzika","aSettings":"Iestatījumi","aStars":"Savāktās zvaigznes","times":"{a} reiz {b}","count":"Skaitām pa {b}:","rowsTpl":"{a} {R} pa {b} {D}.","rowF":["rinda","rindas"],"dotF":["punktam","punktiem"],"is":"{a} reiz {b} ir {c}.","title":"Chinook raķete","defName":"Pētniek","by":"Maple Bear Katowice","cls":"Klase","clsD":"Piemēram, 2A. Skolotājs redz progresu, sakārtotu pa klasēm.","players":"Spēlētāji šajā ierīcē","addPlayer":"+ Pievienot spēlētāju","delPlayer":"Dzēst šo spēlētāju","delSure":"Tiešām? Pieskaries vēlreiz","who":"Kas spēlē?","newPlayer":"Jauns spēlētājs","myCard":"Mana kartīte skolotājam","cardT":"Mana progresa kartīte","cardLead":"Parādi šo kodu skolotājam. Viņš to noskenēs skolotāja sadaļā.","cardNeed":"Vispirms ieraksti savu vārdu un klasi, lai skolotājs zinātu, kā kartīte tā ir.","cardSum":"Apgūti {d} no 55 uzdevumiem · lidojumi: {f}","copyLink":"Kopēt saiti","share":"Sūtīt saiti","close":"Aizvērt","teachBtn":"Atvērt skolotāja sadaļu","teachT":"Skolotāja sadaļa","pinNew":"Izveido PIN skolotāja sadaļai (4–6 cipari). Bērni to nevarēs atvērt.","pinIn":"Ievadi PIN","pinBad":"Nepareizs PIN","pinShort":"Izmanto 4–6 ciparus","open":"Atvērt","lock":"Bloķēt","teachHelp":"Kā savākt progresu: bērns atver Zvaigžņu albumu un pieskaras “Mana kartīte skolotājam”. Noskenē kodu ar šī telefona kameru vai ielīmē saiti, ko atsūtījuši vecāki. Bērnam, kurš spēlē skolā un mājās, ir divas kartītes – noskenē abas, un tās tiks apvienotas. Viss paliek tikai šajā ierīcē.","scan":"Skenēt kartīti","paste":"Ielīmē saiti vai kodu","add":"Pievienot","addedN":"Pievienots: {n}","badCode":"Tas neizskatās pēc progresa kartītes.","allCls":"Visas klases","noPupils":"Kartīšu vēl nav. Savāc pirmo, izmantojot iepriekš minētos soļus.","hardest":"Grūtākie uzdevumi šajā grupā","classGrid":"Kā veicas grupai","none":"Pagaidām nav – lieliski!","mastered":"apgūti","lastP":"pēdējā spēle","flightsL":"lidojumi","acc":"pareizi","devices":"ierīces","today":"šodien","yesterday":"vakar","daysAgo":"pirms {d} dienām","back":"Atpakaļ","delPupil":"Dzēst šo skolēnu","impT":"Progresa kartīte","impLead":"{n}, {c}. klase: apgūti {d} no 55 uzdevumiem.","impAdd":"Pievienot skolotāja sadaļai","cancel":"Atcelt","camNo":"Skeneris lietotnē šajā ierīcē nav pieejams. Noskenē kodu ar tālruņa kameru vai ielīmē saiti.","resetTeach":"Aizmirsi PIN? Notīrīt skolotāja sadaļu (izdzēš savāktās kartītes)","csv":"Kopēt kā tabulu","pupilsN":"skolēni","privacyCard":"Progresa kartīte (QR kods vai saite) satur tikai bērna vārdu, klasi un rezultātus. Tā nonāk tieši no bērna ierīces skolotāja ierīcē, nekad caur serveri."}};
+const MORE={"about":{"en":["Chinook's Rocket is a times-tables game made for Maple Bear Katowice pupils. Chinook the bear cheers from the ground, a rocket flies through the sky, planets bring multiplication sums, and the child picks the answer.","There is a calm mode with no clock. The game adapts to the child’s own pace, and a sum that causes trouble comes back a little later until it sticks. Mistakes are explained with dots and counting, never punished.","Who it's for: children learning the times tables (about 6–10) and their grown-ups. The app is in English by default; other languages are in the settings. It works fully offline and collects no data."],"pl":["Rakieta Chinooka to gra do nauki tabliczki mnożenia stworzona dla uczniów Maple Bear Katowice. Miś Chinook kibicuje z ziemi, rakieta leci przez niebo, planety przynoszą działania, a dziecko wybiera odpowiedź.","Jest spokojny tryb bez zegara. Gra dopasowuje się do tempa dziecka, a działanie, które sprawia kłopot, wraca trochę później, aż zostanie w pamięci. Błędy są wyjaśniane kropkami i liczeniem, nigdy karane.","Dla kogo: dla dzieci, które uczą się tabliczki mnożenia (ok. 6–10 lat), i ich dorosłych. Aplikacja jest domyślnie po angielsku, inne języki są w ustawieniach. Działa w pełni offline i nie zbiera żadnych danych."],"de":["Chinooks Rakete ist ein Einmaleins-Spiel für die Kinder von Maple Bear Katowice. Der Bär Chinook feuert vom Boden aus an, eine Rakete fliegt durch den Himmel, Planeten bringen Malaufgaben, und das Kind wählt die Antwort.","Es gibt einen ruhigen Modus ohne Uhr. Das Spiel passt sich dem Tempo des Kindes an, und eine schwierige Aufgabe kommt etwas später wieder, bis sie sitzt. Fehler werden mit Punkten und Zählen erklärt, nie bestraft.","Für wen: für Kinder, die das Einmaleins lernen (etwa 6–10 Jahre), und ihre Erwachsenen. Die App ist standardmäßig auf Englisch, weitere Sprachen gibt es in den Einstellungen. Sie funktioniert komplett offline und sammelt keine Daten."],"es":["El cohete de Chinook es un juego de tablas de multiplicar creado para los alumnos de Maple Bear Katowice. El oso Chinook anima desde el suelo, un cohete vuela por el cielo, los planetas traen multiplicaciones y el niño elige la respuesta.","Hay un modo tranquilo sin reloj. El juego se adapta al ritmo de cada niño, y una multiplicación que cuesta vuelve un poco más tarde hasta que se queda. Los errores se explican con puntos y contando, nunca se castigan.","Para quién: niños que aprenden las tablas (de unos 6 a 10 años) y sus adultos. La app está en inglés por defecto; los demás idiomas están en los ajustes. Funciona sin conexión y no recoge datos."],"fr":["La fusée de Chinook est un jeu pour apprendre les tables de multiplication, conçu pour les élèves de Maple Bear Katowice. L’ours Chinook encourage depuis le sol, une fusée vole dans le ciel, les planètes apportent des calculs et l’enfant choisit la réponse.","Il y a un mode tranquille sans chrono. Le jeu s’adapte au rythme de l’enfant, et un calcul difficile revient un peu plus tard jusqu’à ce qu’il soit retenu. Les erreurs sont expliquées avec des points et en comptant, jamais punies.","Pour qui : les enfants qui apprennent les tables (environ 6–10 ans) et leurs adultes. L’app est en anglais par défaut ; les autres langues sont dans les réglages. Elle fonctionne hors ligne et ne collecte aucune donnée."],"zh":["Chinook 的火箭是为 Maple Bear Katowice 的学生打造的乘法口诀游戏。小熊 Chinook 在地面加油，火箭在天空飞行，星球带来乘法题，孩子选出答案。","有不计时的慢慢飞模式。游戏会适应孩子自己的节奏，难一点的算式会过一会儿再出现，直到记住为止。答错时用圆点和数数来讲解，从不惩罚。","适合谁：正在学习乘法口诀的孩子（约 6–10 岁）和他们的家长。应用默认使用英语，其他语言可在设置中切换。完全离线运行，不收集任何数据。"],"uk":["Ракета Chinook – це гра для вивчення таблиці множення, створена для учнів Maple Bear Katowice. Ведмедик Chinook вболіває з землі, ракета летить небом, планети приносять приклади, а дитина обирає відповідь.","Є спокійний режим без годинника. Гра підлаштовується під темп дитини, а складний приклад повертається трохи згодом, доки не запам’ятається. Помилки пояснюються крапками й лічбою, ніколи не караються.","Для кого: для дітей, які вивчають таблицю множення (приблизно 6–10 років), і їхніх дорослих. За замовчуванням застосунок англійською, інші мови – в налаштуваннях. Працює повністю офлайн і не збирає даних."],"lv":["Chinook raķete ir reizrēķina spēle, kas radīta Maple Bear Katowice skolēniem. Lācis Chinook uzmundrina no zemes, raķete lido pa debesīm, planētas atnes reizināšanas uzdevumus, un bērns izvēlas atbildi.","Ir mierīgs režīms bez pulksteņa. Spēle pielāgojas bērna tempam, un grūts uzdevums atgriežas nedaudz vēlāk, līdz tas paliek atmiņā. Kļūdas tiek izskaidrotas ar punktiem un skaitīšanu, nekad netiek sodītas.","Kam: bērniem, kuri mācās reizrēķinu (apmēram 6–10 gadi), un viņu pieaugušajiem. Pēc noklusējuma lietotne ir angļu valodā, citas valodas ir iestatījumos. Darbojas pilnībā bezsaistē un nevāc datus."]},"terms":{"en":["Chinook's Rocket is free. Created by Iwona Zakrzewska for Maple Bear Katowice. Contact: biuro@mbkatowice.pl","Privacy: the app does not collect, send or store any personal data on a server. The child’s name and progress are kept only on this device. No ads, no trackers, no accounts. The progress card (QR code or link) holds only the child’s name, class and results. It goes straight from the child’s device to the teacher’s device, never through a server.","© 2026 Iwona Zakrzewska for Maple Bear Katowice. All rights reserved. Copying, modifying or redistributing the app or its content without written permission is not allowed. Sharing a link to the app is very welcome."],"pl":["Rakieta Chinooka jest darmowa. Autorka: Iwona Zakrzewska dla Maple Bear Katowice. Kontakt: biuro@mbkatowice.pl","Prywatność: aplikacja nie zbiera, nie wysyła i nie przechowuje żadnych danych osobowych na serwerze. Imię dziecka i postępy są zapisane tylko na tym urządzeniu. Bez reklam, bez śledzenia, bez kont. Karta postępów (kod QR albo link) zawiera tylko imię, klasę i wyniki dziecka. Trafia prosto z urządzenia dziecka na urządzenie nauczyciela, nigdy przez serwer.","© 2026 Iwona Zakrzewska dla Maple Bear Katowice. Wszelkie prawa zastrzeżone. Kopiowanie, modyfikowanie i rozpowszechnianie aplikacji lub jej treści bez pisemnej zgody jest zabronione. Udostępnianie linku do aplikacji jest bardzo mile widziane."],"de":["Chinooks Rakete ist kostenlos. Erstellt von Iwona Zakrzewska für Maple Bear Katowice. Kontakt: biuro@mbkatowice.pl","Datenschutz: Die App sammelt, sendet und speichert keine personenbezogenen Daten auf einem Server. Der Name des Kindes und der Fortschritt bleiben nur auf diesem Gerät. Keine Werbung, kein Tracking, keine Konten. Die Fortschrittskarte (QR-Code oder Link) enthält nur Name, Klasse und Ergebnisse des Kindes. Sie geht direkt vom Gerät des Kindes auf das Gerät der Lehrkraft, nie über einen Server.","© 2026 Iwona Zakrzewska für Maple Bear Katowice. Alle Rechte vorbehalten. Das Kopieren, Verändern oder Weiterverbreiten der App oder ihrer Inhalte ohne schriftliche Erlaubnis ist nicht gestattet. Den Link zur App zu teilen ist sehr willkommen."],"es":["El cohete de Chinook es gratuito. Creado por Iwona Zakrzewska para Maple Bear Katowice. Contacto: biuro@mbkatowice.pl","Privacidad: la app no recoge, envía ni guarda datos personales en ningún servidor. El nombre del niño y su progreso se guardan solo en este dispositivo. Sin anuncios, sin rastreadores, sin cuentas. La tarjeta de progreso (código QR o enlace) solo contiene el nombre, la clase y los resultados del niño. Va directamente del dispositivo del niño al del profesor, nunca pasa por un servidor.","© 2026 Iwona Zakrzewska para Maple Bear Katowice. Todos los derechos reservados. No está permitido copiar, modificar ni redistribuir la app o su contenido sin permiso por escrito. Compartir el enlace a la app es muy bienvenido."],"fr":["La fusée de Chinook est gratuite. Créée par Iwona Zakrzewska pour Maple Bear Katowice. Contact : biuro@mbkatowice.pl","Confidentialité : l’app ne collecte, n’envoie ni ne stocke aucune donnée personnelle sur un serveur. Le prénom de l’enfant et sa progression restent uniquement sur cet appareil. Pas de pub, pas de pistage, pas de compte. La carte de progrès (code QR ou lien) contient seulement le prénom, la classe et les résultats de l’enfant. Elle passe directement de l’appareil de l’enfant à celui de l’enseignant, jamais par un serveur.","© 2026 Iwona Zakrzewska pour Maple Bear Katowice. Tous droits réservés. Il est interdit de copier, modifier ou redistribuer l’app ou son contenu sans autorisation écrite. Partager le lien vers l’app est le bienvenu."],"zh":["Chinook 的火箭完全免费。作者：Iwona Zakrzewska，为 Maple Bear Katowice 制作。联系方式：biuro@mbkatowice.pl","隐私：本应用不会在服务器上收集、发送或保存任何个人数据。孩子的名字和进度只保存在这台设备上。没有广告，没有追踪，不需要账号。 进度卡（二维码或链接）只包含孩子的名字、班级和成绩，直接从孩子的设备传到老师的设备，从不经过服务器。","© 2026 Iwona Zakrzewska，为 Maple Bear Katowice。保留所有权利。未经书面许可，不得复制、修改或再分发本应用及其内容。非常欢迎分享应用链接。"],"uk":["Ракета Chinook безкоштовна. Авторка: Iwona Zakrzewska для Maple Bear Katowice. Контакт: biuro@mbkatowice.pl","Приватність: застосунок не збирає, не надсилає й не зберігає жодних персональних даних на сервері. Ім’я дитини та прогрес зберігаються лише на цьому пристрої. Без реклами, без стеження, без облікових записів. Картка прогресу (QR-код або посилання) містить лише ім’я, клас і результати дитини. Вона потрапляє з пристрою дитини прямо на пристрій учителя, ніколи через сервер.","© 2026 Iwona Zakrzewska для Maple Bear Katowice. Усі права захищено. Копіювати, змінювати чи поширювати застосунок або його вміст без письмового дозволу заборонено. Ділитися посиланням на застосунок – дуже вітається."],"lv":["Chinook raķete ir bezmaksas. Autore: Iwona Zakrzewska Maple Bear Katowice vajadzībām. Kontakts: biuro@mbkatowice.pl","Privātums: lietotne nevāc, nesūta un neglabā nekādus personas datus serverī. Bērna vārds un progress tiek glabāti tikai šajā ierīcē. Bez reklāmām, bez izsekošanas, bez kontiem. Progresa kartīte (QR kods vai saite) satur tikai bērna vārdu, klasi un rezultātus. Tā nonāk tieši no bērna ierīces skolotāja ierīcē, nekad caur serveri.","© 2026 Iwona Zakrzewska, Maple Bear Katowice. Visas tiesības aizsargātas. Lietotni vai tās saturu bez rakstiskas atļaujas kopēt, mainīt vai izplatīt nav atļauts. Dalīties ar saiti uz lietotni – ļoti gaidīts."]},"share":{"en":["Scan the code or send the link, and install Chinook's Rocket on another phone or tablet."],"pl":["Zeskanuj kod albo wyślij link i zainstaluj Rakietę Chinooka na innym telefonie lub tablecie."],"de":["Scanne den Code oder schick den Link und installiere Chinooks Rakete auf einem anderen Handy oder Tablet."],"es":["Escanea el código o envía el enlace e instala El cohete de Chinook en otro móvil o tableta."],"fr":["Scanne le code ou envoie le lien, et installe La fusée de Chinook sur un autre téléphone ou une autre tablette."],"zh":["扫描二维码或发送链接，在另一部手机或平板上安装 Chinook 的火箭。"],"uk":["Відскануй код або надішли посилання й установи Ракета Chinook на інший телефон чи планшет."],"lv":["Noskenē kodu vai nosūti saiti un instalē Chinook raķete citā tālrunī vai planšetē."]}};
+const PN={"rozgrzewka":{"en":["Warm-up Planet","×2, ×5 and ×10"],"pl":["Planeta Rozgrzewka","×2, ×5 i ×10"],"de":["Aufwärm-Planet","×2, ×5 und ×10"],"es":["Planeta Calentamiento","×2, ×5 y ×10"],"fr":["Planète Échauffement","×2, ×5 et ×10"],"zh":["热身星球","×2、×5 和 ×10"],"uk":["Планета Розминка","×2, ×5 і ×10"],"lv":["Iesildīšanās planēta","×2, ×5 un ×10"]},"lustro":{"en":["Mirror Planet","×3 and ×4"],"pl":["Planeta Lustro","×3 i ×4"],"de":["Spiegel-Planet","×3 und ×4"],"es":["Planeta Espejo","×3 y ×4"],"fr":["Planète Miroir","×3 et ×4"],"zh":["镜子星球","×3 和 ×4"],"uk":["Планета Дзеркало","×3 і ×4"],"lv":["Spoguļa planēta","×3 un ×4"]},"kwadracik":{"en":["Square Planet","2 × 2 up to 10 × 10"],"pl":["Planeta Kwadracik","od 2 × 2 do 10 × 10"],"de":["Quadrat-Planet","2 × 2 bis 10 × 10"],"es":["Planeta Cuadrado","de 2 × 2 a 10 × 10"],"fr":["Planète Carré","de 2 × 2 à 10 × 10"],"zh":["平方星球","从 2 × 2 到 10 × 10"],"uk":["Планета Квадратик","від 2 × 2 до 10 × 10"],"lv":["Kvadrātu planēta","no 2 × 2 līdz 10 × 10"]},"trudne":{"en":["Tricky Planet","×6, ×7, ×8 and ×9"],"pl":["Planeta Trudne Sztuki","×6, ×7, ×8 i ×9"],"de":["Knobel-Planet","×6, ×7, ×8 und ×9"],"es":["Planeta Difícil","×6, ×7, ×8 y ×9"],"fr":["Planète Coriace","×6, ×7, ×8 et ×9"],"zh":["难题星球","×6、×7、×8 和 ×9"],"uk":["Планета Складні Штуки","×6, ×7, ×8 і ×9"],"lv":["Viltīgā planēta","×6, ×7, ×8 un ×9"]},"galaktyka":{"en":["Whole Galaxy","everything from 2 to 10"],"pl":["Cała Galaktyka","wszystko od 2 do 10"],"de":["Ganze Galaxie","alles von 2 bis 10"],"es":["Galaxia Entera","todo del 2 al 10"],"fr":["Galaxie Entière","tout de 2 à 10"],"zh":["整个银河","2 到 10 全部"],"uk":["Уся Галактика","усе від 2 до 10"],"lv":["Visa galaktika","viss no 2 līdz 10"]}};
+const LANGS=['en','pl','de','es','fr','zh','uk','lv'];
+const LG=()=>LANGS.includes(S.lang)?S.lang:'en';
+const VL={en:'en-GB',pl:'pl-PL',de:'de-DE',es:'es-ES',fr:'fr-FR',zh:'zh-CN',uk:'uk-UA',lv:'lv-LV'};
+const PR={en:n=>n===1?0:1,de:n=>n===1?0:1,es:n=>n===1?0:1,fr:n=>n<=1?0:1,zh:()=>0,lv:n=>(n%10===1&&n%100!==11)?0:1,
+ pl:n=>n===1?0:(n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14))?1:2,
+ uk:n=>(n%10===1&&n%100!==11)?0:(n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14))?1:2};
+const PF=(n,f)=>f[Math.min(f.length-1,PR[LG()](n))];
+const N=()=>(String(S.name||'').trim()||T('defName'));
+const T=(k,v)=>{let t=TX[LG()][k];if(t==null)t=TX.en[k];if(typeof t!=='string')return t;return v?t.replace(/\{(\w)\}/g,(m,x)=>v[x]!=null?v[x]:m):t};
+const RND=k=>{const a=T(k);return a[Math.random()*a.length|0].replace('{n}',N())};
+const dec=x=>['en','zh'].includes(LG())?String(x):String(x).replace('.',',');
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* read aloud */
+let VOICES=[];const loadV=()=>{try{VOICES=speechSynthesis.getVoices()}catch(e){}};loadV();try{speechSynthesis.onvoiceschanged=loadV}catch(e){}
+function voiceFor(lg){const c=VOICES.filter(v=>(v.lang||'').replace('_','-').toLowerCase().startsWith(lg.slice(0,2)));if(!c.length)return null;const nice=/female|zosia|ewa|paulina|agnieszka|libby|sonia|serena|kate|martha|hazel|natural|neural|google uk english female/i;return c.find(v=>v.lang.replace('_','-')===lg&&nice.test(v.name))||c.find(v=>nice.test(v.name))||c.find(v=>v.lang.replace('_','-')===lg)||c[0]}
+function speak(text){try{if(!('speechSynthesis' in window))return;speechSynthesis.cancel();const lg=VL[LG()],u=new SpeechSynthesisUtterance(text);u.lang=lg;const v=voiceFor(lg);if(v)u.voice=v;u.rate=.92;u.pitch=1.05;speechSynthesis.speak(u)}catch(e){}}
+const SKEY='rakietaChinooka.v1';
+const save=()=>{try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}};
+const load=d=>{let o=d&&d.boxes?d:null;if(!o){try{o=JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){}}if(o)S=Object.assign(S,o)};
+
+const target=()=>{const t=S.times.slice(-12);if(t.length<4)return 6000;const s=[...t].sort((a,b)=>a-b);const m=s[s.length>>1];return Math.min(7000,Math.max(2500,m*1.35))};
+const mastery=p=>Math.round(100*p.keys.filter(k=>(S.boxes[k]??-1)>=3).length/p.keys.length);
+
+/* ---------- audio ---------- */
+let AC=null;
+const tone=(f,d=.15,type='sine',g=.18,delay=0)=>{if(!S.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime+delay,dd=Math.max(d*2.2,.35),v=AC.createGain(),lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2600;v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g*.8,t+.015);v.gain.exponentialRampToValueAtTime(.001,t+dd);[[1,1],[2,.12],[3,.04]].forEach(([m,a])=>{const o=AC.createOscillator(),og=AC.createGain();o.type='sine';o.frequency.setValueAtTime(f*m,t);og.gain.value=a;o.connect(og).connect(v);o.start(t);o.stop(t+dd+.05)});v.connect(lp).connect(AC.destination)}catch(e){}};
+const sfx={good:()=>{tone(660,.14,'sine');tone(880,.2,'sine',.18,.09)},fast:()=>{tone(784,.12,'sine');tone(1047,.14,'sine',.18,.08);tone(1568,.22,'sine',.12,.16)},oops:()=>{tone(330,.18,'sine',.14);tone(262,.26,'sine',.12,.14)},rain:()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,.18,'sine',.14,i*.07))};
+
+const ac=()=>{if(!S.sound)return null;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();return AC}catch(e){return null}};
+sfx.fart=(delay=0)=>{const A=ac();if(!A)return;try{const t=A.currentTime+delay,d=.3+Math.random()*.4,base=60+Math.random()*55,o=A.createOscillator(),l=A.createOscillator(),lg=A.createGain(),f=A.createBiquadFilter(),v=A.createGain();
+  o.type='sawtooth';o.frequency.setValueAtTime(base*1.5,t);o.frequency.exponentialRampToValueAtTime(base*.65,t+d);
+  l.frequency.value=16+Math.random()*16;lg.gain.value=base*.4;l.connect(lg).connect(o.frequency);
+  f.type='lowpass';f.frequency.value=650;f.Q.value=5;
+  v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(.34,t+.03);v.gain.setValueAtTime(.3,t+d*.7);v.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(f).connect(v).connect(A.destination);o.start(t);l.start(t);o.stop(t+d+.05);l.stop(t+d+.05)}catch(e){}};
+sfx.boing=()=>{const A=ac();if(!A)return;try{const t=A.currentTime,o=A.createOscillator(),v=A.createGain();o.type='sine';o.frequency.setValueAtTime(750,t);o.frequency.exponentialRampToValueAtTime(110,t+.45);v.gain.setValueAtTime(.25,t);v.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(v).connect(A.destination);o.start(t);o.stop(t+.55)}catch(e){}tone(70,.3,'sine',.35,.42)};
+sfx.splat=()=>{const A=ac();if(!A)return;try{const t=A.currentTime,n=A.sampleRate*.18,b=A.createBuffer(1,n,A.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**2;const src=A.createBufferSource(),f=A.createBiquadFilter(),v=A.createGain();src.buffer=b;f.type='bandpass';f.frequency.value=900;v.gain.value=.6;src.connect(f).connect(v).connect(A.destination);src.start(t)}catch(e){}};
+sfx.moo=()=>{const A=ac();if(!A)return;try{const t=A.currentTime,o=A.createOscillator(),f=A.createBiquadFilter(),v=A.createGain();o.type='sawtooth';o.frequency.setValueAtTime(155,t);o.frequency.linearRampToValueAtTime(175,t+.25);o.frequency.exponentialRampToValueAtTime(105,t+.9);f.type='lowpass';f.frequency.value=520;v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(.3,t+.12);v.gain.exponentialRampToValueAtTime(.001,t+1);o.connect(f).connect(v).connect(A.destination);o.start(t);o.stop(t+1.05)}catch(e){}};
+
+/* ---------- background music: soft music box ---------- */
+const mus={timer:0,next:0,step:0,bus:null};
+const E=60/92/2;
+const MEL=[[72,76,79,76,74,76,72,0],[69,72,76,72,74,72,69,0],[65,69,72,74,72,69,65,0],[67,71,74,79,77,74,71,0],[76,79,84,79,76,74,72,0],[72,76,81,79,76,72,69,0],[69,72,77,76,74,72,69,0],[67,71,74,72,71,74,72,0]];
+const CH=[[60,64,67],[57,60,64],[53,57,60],[55,59,62]];
+const hz=m=>440*2**((m-69)/12);
+function musBus(A){if(mus.bus)return mus.bus;const out=A.createGain();out.gain.value=.085;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2400;const dl=A.createDelay(1);dl.delayTime.value=E*3;const fb=A.createGain();fb.gain.value=.32;const wet=A.createGain();wet.gain.value=.35;out.connect(lp).connect(A.destination);out.connect(dl);dl.connect(fb).connect(dl);dl.connect(wet).connect(lp);mus.bus=out;return out}
+function bell(A,bus,t,m,vel){const v=A.createGain();v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(vel,t+.012);v.gain.exponentialRampToValueAtTime(.001,t+1.6);[[1,1],[2,.18],[4.2,.05]].forEach(([k,a])=>{const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.value=hz(m)*k;g.gain.value=a;o.connect(g).connect(v);o.start(t);o.stop(t+1.7)});v.connect(bus)}
+function pad(A,bus,t,notes,dur){notes.forEach(m=>[-4,4].forEach(c=>{const o=A.createOscillator(),v=A.createGain();o.type='sine';o.frequency.value=hz(m);o.detune.value=c;v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(.09,t+.7);v.gain.setValueAtTime(.09,t+dur-.4);v.gain.linearRampToValueAtTime(0,t+dur+.3);o.connect(v).connect(bus);o.start(t);o.stop(t+dur+.4)}))}
+function bassN(A,bus,t,m){const o=A.createOscillator(),v=A.createGain();o.type='sine';o.frequency.value=hz(m-12);v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(.35,t+.02);v.gain.exponentialRampToValueAtTime(.001,t+1.1);o.connect(v).connect(bus);o.start(t);o.stop(t+1.2)}
+function musSched(){const A=AC;if(!A||!mus.timer)return;const bus=musBus(A);
+  while(mus.next<A.currentTime+.3){const st=mus.step,bar=(st>>3)%8,i=st%8,t=mus.next,ch=CH[bar%4];
+    const n=MEL[bar][i];if(n)bell(A,bus,t,n,i%2?.32:.45);
+    if(i===0){pad(A,bus,t,ch,E*8);bassN(A,bus,t,ch[0])}if(i===4)bassN(A,bus,t,ch[2]);
+    mus.next+=E;mus.step=(st+1)%64}}
+function musicOn(){if(!S.music||!S.sound||mus.timer)return;const A=ac();if(!A)return;try{A.resume()}catch(e){}mus.next=A.currentTime+.15;mus.timer=setInterval(musSched,60)}
+function musicOff(){clearInterval(mus.timer);mus.timer=0}
+document.addEventListener('visibilitychange',()=>{if(!AC)return;try{document.hidden?AC.suspend():AC.resume()}catch(e){}});
+addEventListener('pointerdown',()=>musicOn(),{once:false,passive:true});
+
+/* ---------- canvas scene ---------- */
+const cv=$('cv'),cx=cv.getContext('2d'),stage=$('stage');
+let W=300,H=200,dpr=1;
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const resize=()=>{dpr=Math.min(2,window.devicePixelRatio||1);W=stage.clientWidth;H=stage.clientHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)};
+const ro=new ResizeObserver(resize);ro.observe(stage);resize();
+
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const clouds=Array.from({length:7},(_,i)=>({x:rnd(),y:.08+rnd()*.5,s:.6+rnd()*.9,v:.006+rnd()*.01,far:i<3}));
+const twinkles=Array.from({length:9},(_,i)=>({x:rnd(),y:rnd()*.6,p:rnd()*6,r:6+rnd()*6,c:['#CF1F25','#E8711A','#D99A1E'][i%3]}));
+const LEAF=[[0,-1],[.17,-.6],[.42,-.74],[.36,-.34],[.8,-.46],[.66,-.18],[.92,-.04],[.5,.2],[.56,.44],[.08,.32],[.06,.8],[-.06,.8],[-.08,.32],[-.56,.44],[-.5,.2],[-.92,-.04],[-.66,-.18],[-.8,-.46],[-.36,-.34],[-.42,-.74],[-.17,-.6]];
+let parts=[];
+const BCOL=['#CF1F25','#D99A1E','#2F6DB5','#2E7D4F','#8A5A9E'];
+let bubble={text:'6 × 7',x:0,born:0,col:'#b56cff',hot:false,pop:0,idle:true};
+let hillOff=0,last=performance.now();
+
+const star=(x,y,r,c)=>{cx.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}cx.closePath();cx.fillStyle=c;cx.fill()};
+const cloud=(x,y,s,a)=>{cx.fillStyle=`rgba(255,255,255,${a})`;cx.beginPath();cx.arc(x,y,26*s,0,7);cx.arc(x+28*s,y-12*s,32*s,0,7);cx.arc(x+60*s,y,24*s,0,7);cx.ellipse(x+30*s,y+8*s,52*s,16*s,0,0,7);cx.fill()};
+
+function leafPath(x,y,r,rot){cx.save();cx.translate(x,y);cx.rotate(rot);cx.beginPath();LEAF.forEach(([px,py],i)=>{i?cx.lineTo(px*r,py*r):cx.moveTo(px*r,py*r)});cx.closePath();cx.restore()}
+function rocket(x,y,s,t){
+  cx.save();cx.translate(x,y);cx.scale(s,s);
+  const fl=18+Math.sin(t/40)*6+(RM?0:Math.random()*6);
+  cx.fillStyle='#F2B705';cx.beginPath();cx.moveTo(-40,-12);cx.quadraticCurveTo(-40-fl*1.6,0,-40,12);cx.fill();
+  cx.fillStyle='#E8711A';cx.beginPath();cx.moveTo(-40,-7);cx.quadraticCurveTo(-40-fl,0,-40,7);cx.fill();
+  cx.fillStyle='#B51F2B';
+  cx.beginPath();cx.moveTo(-30,-18);cx.lineTo(-50,-40);cx.lineTo(-8,-22);cx.fill();
+  cx.beginPath();cx.moveTo(-30,18);cx.lineTo(-50,40);cx.lineTo(-8,22);cx.fill();
+  cx.beginPath();cx.moveTo(-42,-24);cx.quadraticCurveTo(30,-34,66,0);cx.quadraticCurveTo(30,34,-42,24);cx.quadraticCurveTo(-48,0,-42,-24);cx.closePath();
+  cx.fillStyle='#FFFDFB';cx.fill();cx.strokeStyle='rgba(28,27,27,.22)';cx.lineWidth=2;cx.stroke();
+  cx.save();cx.clip();cx.fillStyle='#CF1F25';cx.fillRect(40,-40,40,80);cx.fillRect(-60,-40,22,80);cx.fillStyle='#EFE7DE';cx.fillRect(-60,12,140,30);cx.restore();
+  cx.fillStyle='#CF1F25';leafPath(-14,1,11,0);cx.fill();
+  cx.beginPath();cx.arc(22,-2,12,0,7);cx.fillStyle='#CF1F25';cx.fill();
+  cx.beginPath();cx.arc(22,-2,8,0,7);cx.fillStyle='#CFE8F7';cx.fill();
+  cx.beginPath();cx.arc(19,-5,3,0,7);cx.fillStyle='#fff';cx.fill();
+  cx.restore();
+}
+
+function scene(now){
+  const dt=Math.min(50,now-last);last=now;
+  const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#8CC3EA');g.addColorStop(1,'#EAF5FB');
+  cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  const sr=Math.min(H*.13,60);
+  cx.fillStyle='rgba(242,183,5,.18)';cx.beginPath();cx.arc(W*.86,H*.2,sr*1.6,0,7);cx.fill();
+  cx.fillStyle='#F6CB45';cx.beginPath();cx.arc(W*.86,H*.2,sr,0,7);cx.fill();
+  twinkles.forEach(s=>{if(!RM){s.y+=dt*.000025;s.x-=dt*.00001;if(s.y>.7){s.y=-.05;s.x=Math.random()*1.1}}cx.globalAlpha=.55;cx.fillStyle=s.c;leafPath(s.x*W,s.y*H,s.r,now/1400+s.p);cx.fill();cx.globalAlpha=1});
+  cx.save();cx.globalAlpha=.9;
+  cx.fillStyle='#D97B6F';cx.beginPath();cx.arc(W*.62,H*.16,Math.min(18,H*.06),0,7);cx.fill();
+  cx.strokeStyle='rgba(255,255,255,.7)';cx.lineWidth=3;cx.beginPath();cx.ellipse(W*.62,H*.16,Math.min(30,H*.1),Math.min(7,H*.025),-.3,0,7);cx.stroke();
+  cx.restore();
+  clouds.forEach(c=>{if(!RM)c.x-=c.v*dt/16*(c.far?.5:1)*.1;if(c.x<-.25)c.x=1.1;cloud(c.x*W,c.y*H,c.s*Math.min(1.2,H/300),c.far?.55:.9)});
+  hillOff+=RM?0:dt*.02;
+  cx.fillStyle='#BFD3E3';cx.beginPath();cx.moveTo(0,H);[[0,.72],[.12,.52],[.26,.7],[.42,.46],[.58,.68],[.74,.5],[.9,.66],[1,.56],[1,1]].forEach(([a,b])=>cx.lineTo(a*W,b*H));cx.lineTo(W,H);cx.fill();
+  cx.fillStyle='#FFFDFB';[[.12,.52],[.42,.46],[.74,.5]].forEach(([a,b])=>{cx.beginPath();cx.moveTo(a*W,b*H);cx.lineTo(a*W-W*.045,b*H+H*.07);cx.lineTo(a*W-W*.015,b*H+H*.06);cx.lineTo(a*W+W*.01,b*H+H*.075);cx.lineTo(a*W+W*.045,b*H+H*.065);cx.closePath();cx.fill()});
+  [[.86,'#8DBE8F',.08,90],[.93,'#3F8A55',.12,140]].forEach(([y,c,amp,len],i)=>{cx.fillStyle=c;cx.beginPath();cx.moveTo(0,H);for(let x=0;x<=W+10;x+=10){cx.lineTo(x,H*y+Math.sin((x+hillOff*(i+1))/len)*H*amp*.4)}cx.lineTo(W,H);cx.fill();if(!i){const span=W+240,th=Math.max(26,H*.1);cx.fillStyle='#2B6B43';for(let j=0;j<Math.ceil(span/130);j++){const px=((j*130+57*(j%3)-hillOff)%span+span)%span-120,py=H*y+Math.sin((px+hillOff)/len)*H*amp*.4+6;[[0,1],[-16,.75],[14,.85]].forEach(([o,k])=>{const tx=px+o,hh=th*k;cx.beginPath();cx.moveTo(tx,py-hh);cx.lineTo(tx-hh*.32,py);cx.lineTo(tx+hh*.32,py);cx.fill()})}}});
+  const s=Math.max(.65,Math.min(1.35,H/320));
+  chinook(now,Math.max(.6,Math.min(1.1,H/420)));
+  const bst=fart.t&&now-fart.t<600?Math.sin((now-fart.t)/600*Math.PI)*36:0;
+  const rx=W*.16+bst,ry=H*.48+(RM?0:Math.sin(now/420)*6);
+  events(now,dt,s,rx,ry);
+  drawPuffs(dt);drawLeaves(dt);
+  if(R.combo>=5){const cols=['#CF1F25','#FFFDFB','#CF1F25','#FFFDFB','#CF1F25'];cols.forEach((c,i)=>{cx.strokeStyle=c;cx.lineWidth=6*s;cx.beginPath();for(let x=0;x<=rx-40*s;x+=8){const y=ry+(i-2)*6*s+Math.sin((x-now/3)/30)*6;x?cx.lineTo(x,y):cx.moveTo(x,y)}cx.stroke()})}
+  rocket(rx,ry,s,now);
+  if(fart.t&&now-fart.t<800){const q=(now-fart.t)/800;comic(fart.w,rx-70*s,ry-46*s-q*14,Math.max(20,28*s)*(q<.15?q/.15:1),-.15,'#ffd23f')}
+  drawBubble(now,W*.16,s);
+  parts=parts.filter(p=>(p.life-=dt)>0);
+  parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=.0004*dt;cx.globalAlpha=Math.min(1,p.life/300);star(p.x,p.y,p.r,p.c);cx.globalAlpha=1});
+  tick(now);
+  requestAnimationFrame(scene);
+}
+
+function drawBubble(now,rx,s){
+  const b=bubble,Rb=Math.max(48,Math.min(95,H*.22));
+  const stopX=W*.66,startX=W+Rb+10;
+  let x;
+  if(b.idle){x=stopX}
+  else if(R.mode==='turbo'&&R.q&&!b.pop){const p=Math.min(1,(now-b.born)/R.q.dur);x=startX+(rx+70*s+Rb-startX)*p;if(p>=1&&!R.locked)timeout()}
+  else{const p=Math.min(1,(now-b.born)/900);x=startX+(stopX-startX)*(1-(1-p)**3)}
+  b.x=x;
+  const y=H*.46+(RM?0:Math.sin(now/600)*8);
+  let sc=1;if(b.pop){const p=(now-b.pop)/260;if(p>=1)return;sc=1+p*.4;cx.globalAlpha=1-p}
+  cx.save();cx.translate(x,y);cx.scale(sc,sc);
+  cx.fillStyle='rgba(28,27,27,.12)';cx.beginPath();cx.ellipse(6,Rb*.95,Rb*.8,Rb*.14,0,0,7);cx.fill();
+  cx.fillStyle=b.col;cx.beginPath();cx.arc(0,0,Rb,0,7);cx.fill();
+  cx.fillStyle='rgba(255,255,255,.25)';cx.beginPath();cx.arc(-Rb*.3,-Rb*.35,Rb*.45,0,7);cx.fill();
+  cx.strokeStyle='rgba(255,255,255,.75)';cx.lineWidth=Math.max(3,Rb*.06);cx.beginPath();cx.ellipse(0,Rb*.08,Rb*1.35,Rb*.28,-.18,.15*Math.PI,.85*Math.PI,true);cx.stroke();
+  cx.font=`900 ${Rb*.5}px Inter,"Segoe UI",system-ui,Helvetica,Arial,sans-serif`;
+  cx.textAlign='center';cx.textBaseline='middle';cx.lineJoin='round';
+  cx.strokeStyle='rgba(28,27,27,.35)';cx.lineWidth=Rb*.1;cx.strokeText(b.text,0,2);
+  cx.fillStyle='#fff';cx.fillText(b.text,0,2);
+  if(b.hot){cx.font=`900 ${Math.max(13,Rb*.2)}px Inter,"Segoe UI",system-ui,sans-serif`;const t=T('once'),w=cx.measureText(t).width+20,h=Math.max(13,Rb*.2)+12;cx.fillStyle='#fff';cx.beginPath();cx.roundRect(-w/2,-Rb-h-6,w,h,h/2);cx.fill();cx.fillStyle='#B51F2B';cx.fillText(t,0,-Rb-h/2-6)}
+  cx.restore();cx.globalAlpha=1;
+}
+
+const burst=(x,y,n)=>{if(RM)n=Math.min(n,6);for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=.15+Math.random()*.25;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-.1,r:5+Math.random()*7,c:['#F2B705','#fff','#CF1F25','#F2B705'][i%4],life:700+Math.random()*400})}};
+
+/* ---------- funny bits ---------- */
+let puffs=[],fart={t:0,w:''},splat=0,kup={m:'idle',t0:0},ev=null;
+const FUN=()=>false;
+const hillY=x=>H*.93+Math.sin((x+hillOff*2)/140)*H*.048;
+const puff=(x,y,n,dir=-1)=>{for(let i=0;i<n;i++)puffs.push({x:x+dir*Math.random()*18,y:y+(Math.random()-.5)*18,r:7+Math.random()*9,vx:dir*(.04+Math.random()*.08),vy:(Math.random()-.5)*.04,life:1000+Math.random()*500})};
+const comic=(t,x,y,size,rot,col)=>{cx.save();cx.translate(x,y);cx.rotate(rot);cx.font=`900 ${size}px Inter,"Segoe UI",system-ui,Helvetica,Arial,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.lineJoin='round';cx.lineWidth=size*.22;cx.strokeStyle='#1C1B1B';cx.strokeText(t,0,0);cx.fillStyle=col;cx.fillText(t,0,0);cx.restore()};
+
+function drawPuffs(dt){puffs=puffs.filter(p=>(p.life-=dt)>0);puffs.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=dt*.012;const a=Math.min(.75,p.life/900);cx.fillStyle=`rgba(168,206,112,${a})`;cx.beginPath();cx.arc(p.x,p.y,p.r,0,7);cx.fill();cx.strokeStyle=`rgba(116,160,70,${a})`;cx.lineWidth=2;cx.stroke()})}
+
+const CHI=new Image();CHI.src='chinook.png';
+function chinook(now,s){
+  const x=W*.42,y=hillY(x)+4*s,k=kup,p=now-k.t0;let rot=0,dy=0,q=0,sx=1;
+  if(k.m==='cheer'){q=Math.min(1,p/750);dy=-Math.sin(q*Math.PI)*40*s;rot=Math.sin(q*Math.PI*2)*.08;if(q>=1)k.m='idle'}
+  else if(k.m==='think'){q=p/1800;if(q>=1)k.m='idle';else rot=Math.sin(p/160)*.12*(1-q)}
+  else if(k.m==='dance'){rot=Math.sin(p/160)*.18;dy=-Math.abs(Math.sin(p/160))*14*s}
+  else{dy=RM?0:-Math.abs(Math.sin(now/520))*3*s;sx=RM?1:1+Math.sin(now/520)*.015}
+  const h=Math.max(70,Math.min(140,H*.36)),w=h*(CHI.naturalWidth||94)/(CHI.naturalHeight||89);
+  cx.fillStyle='rgba(28,27,27,.14)';cx.beginPath();cx.ellipse(x,y,w*.42,7*s,0,0,7);cx.fill();
+  cx.save();cx.translate(x,y+dy);cx.rotate(rot);cx.scale(sx,1);
+  if(CHI.complete&&CHI.naturalWidth)cx.drawImage(CHI,-w/2,-h,w,h);
+  cx.restore();
+  if(k.m==='cheer'&&q<.9)comic(T('yay'),x,y-h-26*s+dy,Math.max(18,22*s),-.1,'#F2B705');
+  if(k.m==='think'&&q<.85)comic('?',x+w*.55,y-h*.95,Math.max(26,34*s),.15,'#F2B705');
+}
+let leaves=[];
+const leafBurst=(x,y,n)=>{if(RM)n=Math.min(n,3);for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=.08+Math.random()*.14;leaves.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-.08,r:7+Math.random()*6,rot:Math.random()*6,vr:(Math.random()-.5)*.01,life:1400+Math.random()*600})}};
+function drawLeaves(dt){leaves=leaves.filter(p=>(p.life-=dt)>0);leaves.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=.00018*dt;p.rot+=p.vr*dt;cx.globalAlpha=Math.min(1,p.life/400);cx.fillStyle='#CF1F25';leafPath(p.x,p.y,p.r,p.rot);cx.fill();cx.globalAlpha=1})}
+function startEvent(){}
+function events(){}
+
+/* ---------- game ---------- */
+const tiles=[0,1,2,3].map(i=>$('t'+i));
+let R={active:false,combo:0,q:null,locked:true,mode:'calm'};
+const planet=()=>PLANETS.find(p=>p.id===S.planet)||PLANETS[0];
+
+function options(a,b){const ans=a*b,c=new Set();
+  shuffle([a*(b+1),a*(b-1),(a+1)*b,(a-1)*b]).concat(shuffle([ans+1,ans-1,ans+2,ans-2,a+b,ans+10,ans-10])).forEach(x=>{if(c.size<3&&x>0&&x!==ans)c.add(x)});
+  while(c.size<3){const x=ans+((Math.random()*11|0)-5);if(x>0&&x!==ans)c.add(x)}
+  return shuffle([ans,...c])}
+
+function pick(){
+  const i=R.hot.findIndex(h=>h.due<=R.count&&h.key!==R.last);
+  if(i>=0){const k=R.hot[i].key;R.hot.splice(i,1);return[k,true]}
+  const W8={'-1':4,0:6,1:5,2:3,3:2,4:1};
+  const pool=R.keys.filter(k=>k!==R.last||R.keys.length<2);
+  let tot=0;const w=pool.map(k=>{const v=W8[S.boxes[k]??-1];tot+=v;return v});
+  let r=Math.random()*tot;for(let j=0;j<pool.length;j++){r-=w[j];if(r<=0)return[pool[j],false]}
+  return[pool[0],false]}
+
+function nextQ(){
+  const[k,hot]=pick();R.last=k;
+  let[a,b]=k.split('-').map(Number);if(Math.random()<.5)[a,b]=[b,a];
+  const q={a,b,ans:a*b,key:k,hot,opts:options(a,b),t0:performance.now(),dur:Math.max(4000,target()*1.6)};
+  R.q=q;
+  tiles.forEach((t,i)=>{t.className='tile';t.querySelector('span').textContent=q.opts[i]});
+  bubble={text:a+' × '+b,x:0,born:performance.now(),col:BCOL[(Math.random()*BCOL.length)|0],hot,pop:0,idle:false};
+  R.locked=false;hud();
+  if(S.speak)setTimeout(()=>{if(R.q===q)speak(T('times',{a,b}))},350);
+  if(R.count>=3&&Math.random()<.2)startEvent()}
+
+let msgT=0;
+const say=t=>{const m=$('msg');m.textContent=t;m.classList.add('on');clearTimeout(msgT);msgT=setTimeout(()=>m.classList.remove('on'),1300)};
+
+function grade(k,o){const b=S.boxes[k];let nb;
+  if(o==='fast')nb=Math.min(4,(b??0)+1);else if(o==='slow')nb=Math.max(1,b??1);else nb=0;
+  if(nb===4&&b!==4)R.newMaster.add(k);
+  if(o==='wrong')R.trouble.add(k);
+  S.boxes[k]=nb;save()}
+
+function addStars(n){S.stars+=n;R.stars+=n;$('starN').textContent=S.stars}
+
+function answer(i){
+  if(!R.active||R.locked||!R.q)return;
+  const q=R.q,ms=performance.now()-q.t0,v=q.opts[i];R.locked=true;R.count++;S.ans=(S.ans||0)+1;
+  if(v===q.ans){
+    const fast=ms<=target();R.correct++;S.ok=(S.ok||0)+1;R.combo++;
+    S.times.push(Math.round(ms));if(S.times.length>30)S.times.shift();
+    grade(q.key,fast?'fast':'slow');
+    if(!fast)R.hot.push({key:q.key,due:R.count+4});
+    let n=fast?3:2;if(R.combo>=5)n+=1;addStars(n);
+    tiles[i].classList.add('good');
+    const nowT=performance.now();bubble.pop=nowT;burst(bubble.x,H*.46,fast?22:14);
+    kup={m:'cheer',t0:nowT};leafBurst(bubble.x,H*.46,fast?8:4);
+    if(R.combo===5){sfx.rain();say(T('rain'))}
+    else{fast?sfx.fast():sfx.good();say(fast?RND('fast'):T('slow',{q:q.a+' × '+q.b+' = '+q.ans}))}
+    hud();setTimeout(proceed,650)
+  }else{
+    R.combo=0;grade(q.key,'wrong');
+    R.hot.push({key:q.key,due:R.count+3},{key:q.key,due:R.count+9});
+    tiles[i].classList.add('bad');tiles[q.opts.indexOf(q.ans)].classList.add('show');
+    kup={m:'think',t0:performance.now()};sfx.oops();
+    hud();setTimeout(()=>explain(q,false),900)
+  }
+}
+
+function timeout(){
+  if(!R.active||R.locked)return;const q=R.q;R.locked=true;R.count++;S.ans=(S.ans||0)+1;R.combo=0;
+  grade(q.key,'slow');R.trouble.add(q.key);
+  R.hot.push({key:q.key,due:R.count+3},{key:q.key,due:R.count+8});
+  tiles[q.opts.indexOf(q.ans)].classList.add('show');sfx.oops();hud();explain(q,true)}
+
+function explain(q,late){
+  const a=q.a,b=q.b,c=22,w=b*c,h=a*c;
+  let dots='';for(let r=0;r<a;r++)for(let k=0;k<b;k++)dots+=`<circle cx="${k*c+c/2}" cy="${r*c+c/2}" r="8" fill="${r%2?'#2F6DB5':'#CF1F25'}"/>`;
+  const seq=range(1,a).map(n=>n*b).join(', ');
+  const X=TX[LG()],rows=X.rowsTpl.replace('{a}',a).replace('{R}',PF(a,X.rowF)).replace('{b}',b).replace('{D}',PF(b,X.dotF));
+  const cnt=T('count',{b});
+  $('exBox').innerHTML=`<p>${esc(T(late?'late':'wrong'))}</p><h3>${a} × ${b} = ${q.ans}</h3><svg viewBox="0 0 ${w} ${h}" width="${Math.min(260,w*1.2)}">${dots}</svg><p>${esc(rows)} ${esc(cnt)}</p><p class="count">${seq}</p><div class="exbtns"><button class="btn" id="exListen">${esc(T('listen'))}</button>${R.mode==='calm'?`<button class="btn go" id="exNext">${esc(T('next'))}</button>`:''}</div>`;
+  const exText=`${T('is',{a,b,c:q.ans})} ${rows} ${cnt} ${seq}.`;
+  $('exListen').onclick=()=>speak(exText);if(S.speak)setTimeout(()=>speak(exText),200);
+  $('explain').classList.add('on');
+  if(R.mode==='calm'){const n=$('exNext');n.onclick=closeExplain;n.focus()}
+  else setTimeout(closeExplain,2600)}
+
+function closeExplain(){if(!$('explain').classList.contains('on'))return;try{speechSynthesis.cancel()}catch(e){}$('explain').classList.remove('on');proceed()}
+
+function proceed(){
+  if(!R.active)return;
+  if(R.mode==='calm'&&R.count>=R.max)return end();
+  if(R.mode==='turbo'&&performance.now()>=R.endAt)return end();
+  nextQ()}
+
+let lastHud='';
+function hud(){
+  let p;
+  if(!R.active)p=T('ready');
+  else if(R.mode==='calm')p=T('prog',{i:Math.min(R.count+1,R.max),n:R.max});
+  else{const s=Math.max(0,Math.ceil((R.endAt-performance.now())/1000));p=T('left',{t:Math.floor(s/60)+':'+String(s%60).padStart(2,'0')})}
+  if(p!==lastHud){$('prog').textContent=p;lastHud=p}
+  const cb=$('combo');
+  if(R.active&&R.combo>=2){cb.textContent=T(R.combo>=5?'rainbow':'streak',{c:R.combo});cb.className=R.combo>=5?'on rain':'on'}else cb.className='';
+}
+function tick(now){if(R.active&&R.mode==='turbo'){hud();if(now>=R.endAt&&!R.locked){R.locked=true;end()}}}
+
+function start(){
+  const p=planet();
+  R={active:true,mode:S.mode,keys:p.keys,count:0,max:15,correct:0,combo:0,stars:0,hot:[],last:null,q:null,locked:true,newMaster:new Set(),trouble:new Set(),endAt:performance.now()+60000};
+  $('pName').textContent=pName(p);
+  show(null);tone(523,.1,'sine',.12);nextQ()}
+
+function end(){
+  R.active=false;R.locked=true;$('explain').classList.remove('on');
+  bubble={text:'★',x:0,born:0,col:'#D99A1E',hot:false,pop:0,idle:true};
+  tiles.forEach(t=>{t.className='tile';t.querySelector('span').textContent='–'});
+  hud();sfx.rain();kup={m:'dance',t0:performance.now()};
+  S.flights=(S.flights||0)+1;S.last=dayNo();save();
+  const tot=R.count;
+  $('sumT').textContent=T(R.correct>=tot*.8?'sumGood':'sumOk',{n:N()});
+  const stw=PF(R.stars,TX[LG()].starsF);
+  $('sumBig').innerHTML=`<div><b>${R.stars}</b><span>${esc(stw)}</span></div><div><b>${R.correct} / ${tot}</b><span>${esc(T('correct'))}</span></div><div><b>${dec((target()/1000).toFixed(1))} s</b><span>${esc(T('pace'))}</span></div>`;
+  const nm=[...R.newMaster].map(k=>`<span>${fmt(k)}</span>`).join(''),tr=[...R.trouble].map(k=>`<span>${fmt(k)}</span>`).join('');
+  $('sumLists').innerHTML=(nm?`<div class="lab">${esc(T('newM'))}</div><div class="chips ok">${nm}</div>`:'')+(tr?`<div class="lab">${esc(T('trouble'))}</div><div class="chips">${tr}</div>`:'')+(!nm&&!tr?`<p class="note">${esc(T('smooth'))}</p>`:'');
+  show('sum')}
+
+/* ---------- menus ---------- */
+function show(id){if(id!=='teach')stopScan();['menu','album','sum','set','card','teach','imp'].forEach(o=>$(o).classList.toggle('on',o===id));if(id==='card')renderCard();if(id==='teach')renderTeach();if(id==='imp')renderImp();if(id==='menu')renderMenu();if(id==='album')renderAlbum();if(id==='set')renderSet()}
+function renderMenu(){
+  $('planets').innerHTML=PLANETS.map(p=>`<button class="pl" data-p="${p.id}" aria-pressed="${p.id===S.planet}"><svg viewBox="0 0 46 46"><ellipse cx="23" cy="25" rx="21" ry="5" fill="none" stroke="${p.col}" stroke-width="3" opacity=".5"/><circle cx="23" cy="23" r="14" fill="${p.col}"/><circle cx="18" cy="18" r="5" fill="#fff" opacity=".35"/></svg><div style="flex:1"><b>${esc(pName(p))}</b><span>${esc(pDesc(p))}</span><div class="bar"><u style="width:${mastery(p)}%"></u></div></div></button>`).join('');
+  $('planets').querySelectorAll('.pl').forEach(b=>b.onclick=()=>{S.planet=b.dataset.p;save();renderMenu()});
+  $('modes').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.m===S.mode);b.onclick=()=>{S.mode=b.dataset.m;save();renderMenu()}});
+  $('lead').textContent=T('lead',{n:N()});renderWho();
+  $('pName').textContent=T('title')}
+function renderAlbum(){
+  const seen=Object.keys(S.boxes).length,done=Object.values(S.boxes).filter(v=>v===4).length;
+  $('albLead').textContent=seen?T('albLead',{d:done,p:dec((target()/1000).toFixed(1))}):T('albEmpty');
+  const C=['#F3B2AE','#F3B2AE','#F2D38A','#9CCB9F','#2E7D4F'];
+  let h='<div class="h">×</div>'+range(1,10).map(n=>`<div class="h">${n}</div>`).join('');
+  range(1,10).forEach(r=>{h+=`<div class="h">${r}</div>`;range(1,10).forEach(c=>{const b=S.boxes[key(r,c)];h+=b===undefined?`<div>${r*c}</div>`:`<div style="background:${C[b]};color:${b>=3?'#fff':'#1C1B1B'}">${r*c}</div>`})});
+  $('grid').innerHTML=h;$('reset').textContent=T('reset');$('reset').dataset.sure=''}
+
+$('go').onclick=start;$('again').onclick=start;
+$('toAlbum').onclick=()=>show('album');$('sumAlbum').onclick=()=>show('album');
+$('albBack').onclick=()=>show('menu');$('sumMenu').onclick=()=>show('menu');
+$('home').onclick=()=>{if(R.active){R.active=false;R.locked=true;$('explain').classList.remove('on');bubble.idle=true;bubble.hot=false;bubble.pop=0;R.combo=0;ev=null;kup={m:'idle',t0:0};hud()}show('menu')};
+$('reset').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure='1';b.textContent=T('resetSure');return}S.boxes={};S.times=[];S.stars=0;S.flights=0;S.ans=0;S.ok=0;S.last=null;save();$('starN').textContent=0;renderAlbum()};
+const sndIcon=()=>{$('wave').style.display=S.sound?'':'none';$('snd').setAttribute('aria-label',T('aSound'));$('snd').setAttribute('aria-pressed',S.sound)};
+$('snd').onclick=()=>{S.sound=!S.sound;save();sndIcon();if(S.sound){tone(660,.1);musicOn()}else musicOff()};
+const musIcon=()=>{$('musX').style.display=S.music?'none':'';$('mus').setAttribute('aria-label',T('aMusic'));$('mus').setAttribute('aria-pressed',S.music)};
+$('mus').onclick=()=>{S.music=!S.music;save();musIcon();S.music?musicOn():musicOff()};
+tiles.forEach((t,i)=>t.addEventListener('pointerdown',e=>{e.preventDefault();answer(i)}));
+tiles.forEach((t,i)=>t.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();answer(i)}}));
+addEventListener('keydown',e=>{
+  if($('explain').classList.contains('on')&&(e.key==='Enter'||e.key===' ')&&R.mode==='calm'){e.preventDefault();closeExplain();return}
+  const m={'1':0,'2':1,'3':2,'4':3,q:0,w:1,e:2,r:3}[e.key.toLowerCase()];if(m!==undefined)answer(m)});
+
+function applyLang(){
+  document.documentElement.lang=LG();
+  document.querySelectorAll('[data-t]').forEach(el=>{el.textContent=T(el.dataset.t)});
+  $('gear').setAttribute('aria-label',T('aSettings'));$('starsBox').title=T('aStars');
+  sndIcon();musIcon();hud();
+  if($('menu').classList.contains('on'))renderMenu();
+  if($('album').classList.contains('on'))renderAlbum();
+  if($('set').classList.contains('on'))renderSet();
+  ['card','teach','imp'].forEach(o=>{if($(o).classList.contains('on'))({card:renderCard,teach:renderTeach,imp:renderImp})[o]()});
+}
+let backTo='menu';
+function renderSet(){
+  $('nameIn').value=S.name||'';$('nameIn').placeholder=T('defName');$('clsIn').value=S.cls||'';renderPlayers();
+  $('langs').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.l===LG());b.onclick=()=>{S.lang=b.dataset.l;save();applyLang()}});
+  $('speaks').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',(b.dataset.s==='1')===!!S.speak);b.onclick=()=>{S.speak=b.dataset.s==='1';save();renderSet();if(S.speak)speak(T('times',{a:6,b:7}))}});
+}
+const saveName=()=>{const v=$('nameIn').value.replace(/[<>]/g,'').trim().slice(0,20);S.name=v;S.cls=cut($('clsIn').value,10);$('nameIn').value=S.name;save();const b=$('nameSave');b.textContent=T('saved');setTimeout(()=>b.textContent=T('save'),1200);renderMenu();renderPlayers()};
+$('nameSave').onclick=saveName;
+$('nameIn').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();saveName()}});
+$('clsIn').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();saveName()}});
+$('gear').onclick=()=>{if($('set').classList.contains('on'))return;backTo=['album','sum'].find(o=>$(o).classList.contains('on'))||'menu';if(R.active)$('home').onclick();$('moreBox').innerHTML='';show('set')};
+$('editName').onclick=()=>{backTo='menu';$('moreBox').innerHTML='';show('set');setTimeout(()=>{try{$('nameIn').focus();$('nameIn').select()}catch(e){}},50)};
+$('setClose').onclick=()=>{if($('nameIn').value.trim()!==String(S.name||'').trim()||$('clsIn').value.trim()!==String(S.cls||'').trim())saveName();show(backTo)};
+$('moreBtns').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('moreBtns').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));showMore(b.dataset.more)});
+async function showMore(k){
+  const L=LG(),box=$('moreBox');
+  let html=MORE[k][L].map(x=>`<p>${esc(x)}</p>`).join('');
+    if(k==='share')html+=`<img class="qrimg" src="qr.svg" alt="QR"><code>${APP_URL}</code><button class="mbtn" id="copyLink">${esc(T('copy'))}</button>`;
+  box.innerHTML=html;
+  const c=$('copyLink');if(c)c.onclick=()=>{try{navigator.clipboard.writeText(APP_URL).then(()=>c.textContent=T('copied'),()=>{})}catch(e){}};
+}
+$('cv').addEventListener('pointerdown',e=>{const r=$('cv').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,Rb=Math.max(48,Math.min(95,H*.22));if(Math.hypot(x-bubble.x,y-H*.46)<Rb*1.2){const q=R.active&&R.q?R.q:{a:6,b:7};speak(T('times',{a:q.a,b:q.b}))}});
+/* ---------- players on this device + progress card + teacher area ---------- */
+const PFLD=['name','cls','boxes','stars','times','flights','ans','ok','last','pid'];
+const hex4=()=>Array.from({length:4},()=>(Math.random()*256|0).toString(16).padStart(2,'0')).join('');
+const dayNo=()=>Math.floor((Date.now()-Date.UTC(2026,0,1))/864e5);
+const KEYS55=[];for(let a=1;a<=10;a++)for(let b=a;b<=10;b++)KEYS55.push(key(a,b));
+const cut=(s,n)=>String(s||'').replace(/[<>]/g,'').trim().slice(0,n);
+function fixProfile(){
+  if(!S.pid)S.pid=hex4();if(!S.profiles||typeof S.profiles!=='object')S.profiles={};
+  ['flights','ans','ok'].forEach(f=>{if(typeof S[f]!=='number')S[f]=0});if(S.cls==null)S.cls='';if(S.last===undefined)S.last=null}
+function stash(){S.profiles[S.pid]=JSON.parse(JSON.stringify(Object.fromEntries(PFLD.map(f=>[f,S[f]??null]))))}
+function players(){stash();return Object.values(S.profiles)}
+function loadPlayer(pid){const p=S.profiles[pid];if(!p)return;Object.assign(S,{name:'',cls:'',boxes:{},stars:0,times:[],flights:0,ans:0,ok:0,last:null},JSON.parse(JSON.stringify(p)));fixProfile();save();$('starN').textContent=S.stars;applyLang()}
+function switchPlayer(pid){if(pid===S.pid)return;stash();loadPlayer(pid)}
+function addPlayer(){stash();const pid=hex4();S.profiles[pid]={name:'',cls:'',boxes:{},stars:0,times:[],flights:0,ans:0,ok:0,last:null,pid};loadPlayer(pid)}
+function delPlayer(){const ids=Object.keys(S.profiles);if(ids.length<2)return;delete S.profiles[S.pid];loadPlayer(Object.keys(S.profiles)[0])}
+const pLabel=p=>(String(p.name||'').trim()||T('newPlayer'))+(p.cls?' · '+p.cls:'');
+function renderWho(){
+  const ps=players(),box=$('whoRow');
+  if(ps.length<2){box.innerHTML='';return}
+  box.innerHTML=`<div class="lab">${esc(T('who'))}</div><div class="more">`+ps.map(p=>`<button data-pid="${esc(p.pid)}" aria-pressed="${p.pid===S.pid}">${esc(pLabel(p))}</button>`).join('')+'</div>';
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>switchPlayer(b.dataset.pid))}
+function renderPlayers(){
+  const ps=players(),box=$('playersBox');
+  box.innerHTML=ps.map(p=>`<button data-pid="${esc(p.pid)}" aria-pressed="${p.pid===S.pid}">${esc(pLabel(p))}</button>`).join('')+`<button id="addP">${esc(T('addPlayer'))}</button>`+(ps.length>1?`<button id="delP">${esc(T('delPlayer'))}</button>`:'');
+  box.querySelectorAll('[data-pid]').forEach(b=>b.onclick=()=>{switchPlayer(b.dataset.pid);renderSet()});
+  $('addP').onclick=()=>{addPlayer();renderSet();setTimeout(()=>{try{$('nameIn').focus()}catch(e){}},50)};
+  const d=$('delP');if(d)d.onclick=()=>{if(!d.dataset.sure){d.dataset.sure='1';d.textContent=T('delSure');return}delPlayer();renderSet()}}
+
+/* card = version, player id, date, stats, 55 sums (3 bits each), name, class, checksum – base64url */
+const b64=a=>btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+function packCard(){
+  const o=[1],u16=v=>{v=Math.max(0,Math.min(65535,v|0));o.push(v>>8,v&255)};
+  S.pid.match(/../g).forEach(h=>o.push(parseInt(h,16)));
+  u16(dayNo());u16(S.last==null?65535:S.last);u16(S.stars);u16(S.flights);u16(S.ans);u16(S.ok);
+  o.push(S.times.length>=4?Math.min(255,Math.round(target()/100)):0);
+  let acc=0,n=0;KEYS55.forEach(k=>{const b=S.boxes[k];acc=acc<<3|(b==null?7:b);n+=3;while(n>=8){n-=8;o.push(acc>>n&255)}acc&=(1<<n)-1});if(n)o.push(acc<<(8-n)&255);
+  [cut(S.name,24),cut(S.cls,10)].forEach(s=>{const e=new TextEncoder().encode(s);o.push(e.length,...e)});
+  o.push(o.reduce((a,b)=>a+b,0)&255);return b64(o)}
+function unpackCard(txt){
+  try{
+    let s=String(txt||'').trim();const m=s.match(/[#&?]c=([A-Za-z0-9_-]+)/);if(m)s=m[1];
+    if(!/^[A-Za-z0-9_-]{30,}$/.test(s))return null;
+    const a=unb64(s);if(a[0]!==1||(a.slice(0,-1).reduce((x,y)=>x+y,0)&255)!==a[a.length-1])return null;
+    let i=1;const u16=()=>{const v=a[i]<<8|a[i+1];i+=2;return v};
+    const pid=[...a.slice(1,5)].map(x=>x.toString(16).padStart(2,'0')).join('');i=5;
+    const c={pid,made:u16(),last:u16(),stars:u16(),flights:u16(),ans:u16(),ok:u16(),pace:a[i++]/10,boxes:{}};c.last=c.last===65535?null:c.last;
+    let acc=0,n=0,k=0;while(k<55){acc=acc<<8|a[i++];n+=8;while(n>=3&&k<55){n-=3;const v=acc>>n&7;if(v<=4)c.boxes[KEYS55[k]]=v;k++}acc&=(1<<n)-1}
+    const str=()=>{const l=a[i++];const t=new TextDecoder().decode(a.slice(i,i+l));i+=l;return cut(t,24)};
+    c.name=str();c.cls=str().slice(0,10);if(!c.name)return null;return c}catch(e){return null}}
+const cardURL=()=>APP_URL+'#c='+packCard();
+const doneN=b=>Object.values(b).filter(v=>v===4).length;
+
+let cardBack='menu';
+function renderCard(){
+  const need=!String(S.name||'').trim()||!String(S.cls||'').trim();
+  $('cardNeed').style.display=need?'':'none';$('cardShow').style.display=need?'none':'';
+  if(need){$('cName').value=S.name||'';$('cCls').value=S.cls||'';$('cName').placeholder=T('defName');return}
+  $('cardWho').textContent=S.name+' · '+S.cls;
+  $('cardQR').innerHTML=QRMini.svg(cardURL());
+  $('cardSum').textContent=T('cardSum',{d:doneN(S.boxes),f:S.flights});
+  $('cardShare').style.display=navigator.share?'':'none';$('cardCopy').textContent=T('copyLink')}
+function openCard(from){cardBack=from;show('card')}
+$('cSave').onclick=()=>{S.name=cut($('cName').value,24);S.cls=cut($('cCls').value,10);save();renderCard()};
+$('cCls').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')$('cSave').onclick()});
+$('cName').addEventListener('keydown',e=>e.stopPropagation());
+$('cardCopy').onclick=()=>{const b=$('cardCopy');try{navigator.clipboard.writeText(cardURL()).then(()=>b.textContent=T('copied'),()=>{})}catch(e){}};
+$('cardShare').onclick=()=>{try{navigator.share({title:T('cardT')+' – '+S.name,url:cardURL()}).catch(()=>{})}catch(e){}};
+$('cardClose').onclick=()=>show(cardBack);
+$('toCard').onclick=()=>openCard('album');$('sumCard').onclick=()=>openCard('sum');
+
+/* teacher area – kept on this device only, under its own key */
+const TKEY='rakietaChinooka.teacher.v1';
+let TD={pin:null,snaps:{}};try{TD=Object.assign(TD,JSON.parse(localStorage.getItem(TKEY)||'null')||{})}catch(e){}
+const saveT=()=>{try{localStorage.setItem(TKEY,JSON.stringify(TD))}catch(e){}};
+const hashPin=p=>{let x=5381;for(const ch of 'mbk-rocket:'+p)x=((x*33)^ch.charCodeAt(0))>>>0;return x.toString(16)};
+const TV={open:false,cls:'*',pupil:null,msg:'',stream:null,scan:0,back:'menu'};
+function addSnap(c){const o=TD.snaps[c.pid];if(!o||c.made>=o.made){TD.snaps[c.pid]=c;saveT()}}
+const gkey=c=>c.name.toLowerCase().replace(/\s+/g,' ')+'|'+c.cls.toLowerCase().replace(/\s+/g,'');
+function pupils(){
+  const G={};
+  Object.values(TD.snaps).forEach(c=>{const k=gkey(c),g=G[k]||(G[k]={id:k,name:c.name,cls:c.cls,boxes:{},stars:0,flights:0,ans:0,ok:0,paces:[],last:null,pids:[],made:-1});
+    if(c.made>g.made){g.made=c.made;g.name=c.name;g.cls=c.cls}
+    Object.entries(c.boxes).forEach(([k2,v])=>{g.boxes[k2]=Math.max(g.boxes[k2]??-1,v)});
+    g.stars+=c.stars;g.flights+=c.flights;g.ans+=c.ans;g.ok+=c.ok;if(c.pace)g.paces.push(c.pace);if(c.last!=null)g.last=Math.max(g.last??-1,c.last);g.pids.push(c.pid)});
+  return Object.values(G).map(g=>Object.assign(g,{done:doneN(g.boxes),pace:g.paces.length?Math.min(...g.paces):0,acc:g.ans?Math.round(100*g.ok/g.ans):null,trouble:KEYS55.filter(k=>g.boxes[k]!=null&&g.boxes[k]<=1)}))
+    .sort((a,b)=>a.cls.localeCompare(b.cls,undefined,{numeric:true})||a.name.localeCompare(b.name))}
+const ago=d=>{if(d==null)return'–';const n=dayNo()-d;return n<=0?T('today'):n===1?T('yesterday'):T('daysAgo',{d:n})};
+const GC=['#F3B2AE','#F3B2AE','#F2D38A','#9CCB9F','#2E7D4F'];
+function grid(boxes){let h='<div class="grid"><div class="h">×</div>'+range(1,10).map(n=>`<div class="h">${n}</div>`).join('');
+  range(1,10).forEach(r=>{h+=`<div class="h">${r}</div>`;range(1,10).forEach(c=>{const b=boxes[key(r,c)];h+=b==null?`<div>${r*c}</div>`:`<div style="background:${GC[Math.round(b)]};color:${b>=2.5?'#fff':'#1C1B1B'}">${r*c}</div>`})});return h+'</div>'}
+const legend=()=>`<div class="legend">${['lg1','lg2','lg3','lg4'].map((k,i)=>`<span><i style="background:${GC[i+1]}"></i><em>${esc(T(k))}</em></span>`).join('')}</div>`;
+function stopScan(){clearTimeout(TV.scan);TV.scan=0;if(TV.stream){TV.stream.getTracks().forEach(t=>t.stop());TV.stream=null}}
+async function startScan(){
+  if(!('BarcodeDetector' in window)||!navigator.mediaDevices){TV.msg=T('camNo');renderTeach();return}
+  try{const det=new BarcodeDetector({formats:['qr_code']});TV.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    renderTeach();const v=$('tVideo');v.srcObject=TV.stream;await v.play();
+    const loop=async()=>{if(!TV.stream)return;try{const r=await det.detect(v);const c=r.length&&unpackCard(r[0].rawValue);if(c){stopScan();addSnap(c);TV.msg=T('addedN',{n:c.name+' · '+c.cls});tone(880,.12);renderTeach();return}}catch(e){}TV.scan=setTimeout(loop,300)};loop()}
+  catch(e){stopScan();TV.msg=T('camNo');renderTeach()}}
+function pinForm(after){
+  const isNew=!TD.pin;
+  return `<p class="lead">${esc(T(isNew?'pinNew':'pinIn'))}</p><div class="namerow"><input id="pinIn" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="PIN"><button class="btn go" id="pinGo">${esc(T('open'))}</button></div><p class="note" id="pinMsg"></p>`+
+    (isNew?'':`<p><button class="link" id="tReset">${esc(T('resetTeach'))}</button></p>`)}
+function bindPin(after,again){
+  const go=()=>{const v=$('pinIn').value.trim();if(!/^\d{4,6}$/.test(v)){$('pinMsg').textContent=T('pinShort');return}
+    if(!TD.pin){TD.pin=hashPin(v);saveT()}else if(TD.pin!==hashPin(v)){$('pinMsg').textContent=T('pinBad');$('pinIn').value='';return}
+    TV.open=true;after()};
+  $('pinGo').onclick=go;$('pinIn').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')go()});
+  const r=$('tReset');if(r)r.onclick=()=>{if(!r.dataset.sure){r.dataset.sure='1';r.textContent=T('resetSure');return}TD={pin:null,snaps:{}};saveT();(again||renderTeach)()};
+  setTimeout(()=>{try{$('pinIn').focus()}catch(e){}},50)}
+function renderTeach(){
+  const box=$('teachBox');
+  const head=`<div class="thead"><h2>${esc(T('teachT'))}</h2><div class="more">${TV.open?`<button id="tLock">${esc(T('lock'))}</button>`:''}<button id="tClose">${esc(T('close'))}</button></div></div>`;
+  if(!TV.open){box.innerHTML=head+pinForm();bindPin(renderTeach);bindHead();return}
+  const all=pupils(),classes=[...new Set(all.map(p=>p.cls))];if(TV.cls!=='*'&&!classes.includes(TV.cls))TV.cls='*';
+  const list=all.filter(p=>TV.cls==='*'||p.cls===TV.cls);
+  const P=TV.pupil&&all.find(p=>p.id===TV.pupil);
+  if(P){
+    box.innerHTML=head+`<button class="link" id="tBack">← ${esc(T('back'))}</button><h2 style="margin-top:8px">${esc(P.name)}</h2><p class="lead">${esc(T('cls'))} ${esc(P.cls)} · ${esc(T('lastP'))}: ${esc(ago(P.last))}</p>
+    <div class="big"><div><b>${P.done}/55</b><span>${esc(T('mastered'))}</span></div><div><b>${P.acc==null?'–':P.acc+'%'}</b><span>${esc(T('acc'))}</span></div><div><b>${P.pace?dec(P.pace.toFixed(1))+' s':'–'}</b><span>${esc(T('pace'))}</span></div><div><b>${P.flights}</b><span>${esc(T('flightsL'))}</span></div></div>
+    ${grid(P.boxes)}${legend()}<div class="lab">${esc(T('trouble'))}</div>${P.trouble.length?`<div class="chips">${P.trouble.map(k=>`<span>${fmt(k)}</span>`).join('')}</div>`:`<p class="note">${esc(T('none'))}</p>`}
+    <p class="note">${esc(T('devices'))}: ${P.pids.length}</p><div class="row"><button class="btn" id="tDel">${esc(T('delPupil'))}</button></div>`;
+    bindHead();$('tBack').onclick=()=>{TV.pupil=null;renderTeach()};
+    const d=$('tDel');d.onclick=()=>{if(!d.dataset.sure){d.dataset.sure='1';d.textContent=T('delSure');return}P.pids.forEach(id=>delete TD.snaps[id]);saveT();TV.pupil=null;renderTeach()};return}
+  const avg={};KEYS55.forEach(k=>{const v=list.map(p=>p.boxes[k]).filter(x=>x!=null);if(v.length)avg[k]=v.reduce((a,b)=>a+b,0)/v.length});
+  const hard=Object.keys(avg).filter(k=>avg[k]<2.5).sort((a,b)=>avg[a]-avg[b]).slice(0,8);
+  box.innerHTML=head+`<p class="note" style="margin-top:0">${esc(T('teachHelp'))}</p>
+   ${TV.stream?'<video id="tVideo" playsinline muted></video>':''}
+   ${TV.stream?'':`<div class="row" style="margin-top:8px"><button class="btn go" id="tScan">${esc(T('scan'))}</button></div>`}<div class="namerow" style="margin-top:10px"><input id="tPaste" placeholder="${esc(T('paste'))}" autocomplete="off" spellcheck="false"><button class="btn" id="tAdd">${esc(T('add'))}</button></div>
+   <p class="note" id="tMsg" aria-live="polite">${esc(TV.msg)}</p>
+   ${all.length?`<div class="more" id="tCls"><button data-c="*" aria-pressed="${TV.cls==='*'}">${esc(T('allCls'))}</button>${classes.map(c=>`<button data-c="${esc(c)}" aria-pressed="${TV.cls===c}">${esc(c)}</button>`).join('')}</div>
+   <div class="plist">${list.map(p=>`<button class="prow" data-p="${esc(p.id)}"><b>${esc(p.name)}</b><span>${esc(p.cls)}</span><span class="bar"><u style="width:${Math.round(p.done/55*100)}%"></u></span><span class="pn">${p.done}/55</span><span class="pl2">${esc(ago(p.last))}${p.trouble.length?' · '+p.trouble.slice(0,3).map(fmt).join(', '):''}</span></button>`).join('')}</div>
+   <div class="lab">${esc(T('hardest'))}</div>${hard.length?`<div class="chips">${hard.map(k=>`<span>${fmt(k)}</span>`).join('')}</div>`:`<p class="note">${esc(T('none'))}</p>`}
+   <div class="lab">${esc(T('classGrid'))}</div>${grid(avg)}${legend()}
+   <div class="row"><button class="btn" id="tCsv">${esc(T('csv'))}</button></div>`:`<p class="note">${esc(T('noPupils'))}</p>`}`;
+  bindHead();
+  if(TV.stream){const v=$('tVideo');v.srcObject=TV.stream;v.play().catch(()=>{})}
+  const sc=$('tScan');if(sc)sc.onclick=startScan;
+  const add=()=>{const c=unpackCard($('tPaste').value);if(!c){TV.msg=T('badCode')}else{addSnap(c);TV.msg=T('addedN',{n:c.name+' · '+c.cls})}renderTeach()};
+  $('tAdd').onclick=add;$('tPaste').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')add()});
+  box.querySelectorAll('#tCls button').forEach(b=>b.onclick=()=>{TV.cls=b.dataset.c;renderTeach()});
+  box.querySelectorAll('.prow').forEach(b=>b.onclick=()=>{TV.pupil=b.dataset.p;TV.msg='';renderTeach();$('teach').scrollTop=0});
+  const cv2=$('tCsv');if(cv2)cv2.onclick=()=>{const rows=[[T('nameL'),T('cls'),T('mastered')+' /55',T('acc'),T('flightsL'),T('lastP'),T('trouble')].join('\t')].concat(list.map(p=>[p.name,p.cls,p.done,p.acc==null?'':p.acc+'%',p.flights,ago(p.last),p.trouble.map(fmt).join(', ')].join('\t')));
+    try{navigator.clipboard.writeText(rows.join('\n')).then(()=>cv2.textContent=T('copied'),()=>{})}catch(e){}}}
+function bindHead(){$('tClose').onclick=()=>{stopScan();TV.pupil=null;show(TV.back)};const l=$('tLock');if(l)l.onclick=()=>{stopScan();TV.open=false;TV.pupil=null;renderTeach()}}
+$('toTeach').onclick=()=>{TV.back='set';TV.msg='';show('teach')};
+
+/* a card link opened on the teacher's device */
+let pending=null;
+function renderImp(){
+  const c=pending,box=$('impBox');if(!c){show('menu');return}
+  box.innerHTML=`<h2>${esc(T('impT'))}</h2><p class="lead">${esc(T('impLead',{n:c.name,c:c.cls,d:doneN(c.boxes)}))}</p>`+(TV.open?`<div class="row"><button class="btn go" id="impGo">${esc(T('impAdd'))}</button></div>`:pinForm())+`<div class="row"><button class="btn" id="impNo">${esc(T('cancel'))}</button></div>`;
+  const done=()=>{addSnap(c);TV.msg=T('addedN',{n:c.name+' · '+c.cls});pending=null;TV.back='menu';show('teach')};
+  if(TV.open)$('impGo').onclick=done;else bindPin(done,renderImp);
+  $('impNo').onclick=()=>{pending=null;show('menu')}}
+function checkHash(){const c=/[#&]c=/.test(location.hash)&&unpackCard(location.hash);if(!c)return false;pending=c;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}show('imp');return true}
+addEventListener('hashchange',checkHash);
+
+{const hd=document.querySelector('.hud'),setH=()=>document.documentElement.style.setProperty('--hud',hd.offsetHeight+'px');setH();new ResizeObserver(setH).observe(hd)}
+const boot=d=>{load(d);if(!S.lang)S.lang='en';fixProfile();stash();$('starN').textContent=S.stars;applyLang();renderMenu();checkHash();requestAnimationFrame(scene);};
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
