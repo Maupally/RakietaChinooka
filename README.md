@@ -2,7 +2,7 @@
 
 Gra do nauki tabliczki mnożenia dla uczniów **Maple Bear Katowice**. Miś Chinook kibicuje z kanadyjskiego wzgórza, rakieta leci do planet z działaniami, a dziecko wybiera wynik. Nauczyciel widzi postępy uczniów w swojej części aplikacji.
 
-**Zagraj:** https://zondelekpp-wq.github.io/RakietaChinooka/
+**Zagraj:** https://maupally.github.io/RakietaChinooka/
 
 ## Jak zainstalować
 

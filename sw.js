@@ -1,5 +1,5 @@
 /* Chinook's Rocket service worker – newest version when online, full app offline */
-const VERSION='2026.12.02-3';
+const VERSION='2026.12.03-1';
 const CACHE='rakietachinooka-'+VERSION;
 const FILES=['./','index.html','install.js','qr.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','icon-maskable.png','apple-touch-icon.png','chinook.png','maplebear.png','qr.svg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()));});
